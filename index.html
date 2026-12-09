@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flicksy – Track your shows and movies</title>
 <meta name="description" content="Track your shows and movies, and talk about them with friends.">
-<meta name="theme-color" content="#08080b">
+<meta name="theme-color" content="#090B18">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta property="og:type" content="website">
@@ -14,19 +14,21 @@
 <meta property="og:image" content="icon.png">
 <style>
   :root{
-    --bg:#08080b;
-    --text:#f4f4f6;
-    --muted:#a1a1ab;
-    --violet:#7c5cff;
-    --blue:#3b82f6;
-    --grad:linear-gradient(135deg,#8b5cf6 0%,#3b82f6 100%);
+    --bg:#090B18;
+    --card:#11152A;
+    --text:#F5F4FA;
+    --muted:#9295A8;
+    --violet:#7955F5;
+    --violet-soft:#A78BFA;
+    --blue:#4D8DFF;
+    --grad:linear-gradient(135deg,#A78BFA 0%,#7955F5 45%,#4D8DFF 100%);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{min-height:100%}
   body{
     background:var(--bg);
     color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     -webkit-font-smoothing:antialiased;
     overflow-x:hidden;
   }
@@ -77,8 +79,10 @@
   .shade{
     position:fixed;inset:0;pointer-events:none;
     background:
-      linear-gradient(180deg,rgba(8,8,11,.55) 0%,rgba(8,8,11,.10) 22%,rgba(8,8,11,.55) 55%,rgba(8,8,11,.96) 85%),
-      linear-gradient(90deg,rgba(8,8,11,.85) 0%,rgba(8,8,11,0) 55%);
+      radial-gradient(circle at 18% 22%,rgba(121,85,245,.38),transparent 55%),
+      radial-gradient(circle at 88% 92%,rgba(77,141,255,.30),transparent 50%),
+      linear-gradient(180deg,rgba(9,11,24,.55) 0%,rgba(9,11,24,.10) 22%,rgba(9,11,24,.55) 55%,rgba(9,11,24,.96) 85%),
+      linear-gradient(90deg,rgba(9,11,24,.85) 0%,rgba(9,11,24,0) 55%);
   }
 
   /* ---------- layout ---------- */

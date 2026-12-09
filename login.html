@@ -141,6 +141,12 @@
   .note.err{color:var(--danger)}
   .note.ok{color:#8db8ff}
 
+  .field input.code{height:64px;text-align:center;font-size:28px;font-weight:700;letter-spacing:.5em;padding-left:.5em}
+  .field input.code::placeholder{letter-spacing:.35em;font-weight:400}
+  .links2{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:6px}
+  .linkbtn{background:none;border:0;cursor:pointer;color:var(--text);font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:6px 2px}
+  .linkbtn:disabled{color:var(--muted);text-decoration:none;cursor:default}
+  [hidden]{display:none!important}
   .legal{margin-top:12px;text-align:center;font-size:13px;color:var(--muted);line-height:1.5}
   .legal a{color:var(--text);text-underline-offset:3px}
   .back{display:block;margin-top:18px;text-align:center;font-size:14px;color:var(--muted);text-decoration:none}
@@ -204,9 +210,10 @@
           </select>
         </div>
 
-        <h1>Sign in to Flicksy</h1>
-        <p class="lead">No password needed. Enter your email to get a sign-in link.</p>
+        <h1 id="title">Sign in to Flicksy</h1>
+        <p class="lead" id="lead">No password needed. Enter your email and we'll send you a 6-digit code.</p>
 
+        <div id="social-block">
         <span class="label">Continue with</span>
         <div class="social">
           <button class="sbtn" type="button" data-provider="Google">
@@ -220,14 +227,28 @@
         </div>
 
         <div class="or">OR</div>
+        </div>
 
         <form id="form" novalidate>
           <div class="field" id="field">
             <label for="email">Email</label>
             <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
           </div>
-          <button class="go" type="submit">Email me a sign-in link</button>
+          <button class="go" type="submit">Continue</button>
           <p class="note" id="note" role="status" aria-live="polite"></p>
+        </form>
+
+        <form id="codeform" novalidate hidden>
+          <div class="field" id="codefield">
+            <label for="code">6-digit code</label>
+            <input id="code" name="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" pattern="[0-9]*">
+          </div>
+          <button class="go" type="submit">Verify and sign in</button>
+          <p class="note" id="note2" role="status" aria-live="polite"></p>
+          <div class="links2">
+            <button type="button" id="resend" class="linkbtn" disabled>Resend code</button>
+            <button type="button" id="change" class="linkbtn">Use a different email</button>
+          </div>
         </form>
 
         <p class="legal">By continuing, you agree to our <a href="#">Terms of Use</a> and <a href="#">Privacy Policy</a>.</p>
@@ -271,18 +292,68 @@
   wall.innerHTML = html;
 
   /* ------------------------------------------------------------
-     Form. Real sign-in is not connected yet: for now every button
-     only shows a friendly message. Later this part sends the email
-     to our server.
+     Sign in with an emailed code (2 steps).
+     Real sending and checking are not connected yet: for now the
+     page only shows the steps and friendly messages. Later this
+     part talks to our server.
   ------------------------------------------------------------ */
   var form = document.getElementById("form");
+  var codeform = document.getElementById("codeform");
   var email = document.getElementById("email");
   var field = document.getElementById("field");
+  var code = document.getElementById("code");
+  var codefield = document.getElementById("codefield");
   var note = document.getElementById("note");
+  var note2 = document.getElementById("note2");
+  var title = document.getElementById("title");
+  var lead = document.getElementById("lead");
+  var social = document.getElementById("social-block");
+  var resend = document.getElementById("resend");
+  var timer = null;
 
-  function say(text, cls){
-    note.textContent = text;
-    note.className = "note" + (cls ? " " + cls : "");
+  function say(el, text, cls){
+    el.textContent = text;
+    el.className = "note" + (cls ? " " + cls : "");
+  }
+
+  function startCountdown(){
+    var left = 30;
+    clearInterval(timer);
+    resend.disabled = true;
+    resend.textContent = "Resend code in " + left + "s";
+    timer = setInterval(function(){
+      left--;
+      if (left <= 0){
+        clearInterval(timer);
+        resend.disabled = false;
+        resend.textContent = "Resend code";
+      } else {
+        resend.textContent = "Resend code in " + left + "s";
+      }
+    }, 1000);
+  }
+
+  function showStep2(addr){
+    form.hidden = true;
+    social.hidden = true;
+    codeform.hidden = false;
+    title.textContent = "Check your email";
+    lead.textContent = "We sent a 6-digit code to " + addr + ". It is valid for 10 minutes.";
+    say(note2, "");
+    code.value = "";
+    code.focus();
+    startCountdown();
+  }
+
+  function showStep1(){
+    codeform.hidden = true;
+    form.hidden = false;
+    social.hidden = false;
+    clearInterval(timer);
+    title.textContent = "Sign in to Flicksy";
+    lead.textContent = "No password needed. Enter your email and we'll send you a 6-digit code.";
+    say(note, "");
+    email.focus();
   }
 
   form.addEventListener("submit", function(e){
@@ -290,21 +361,45 @@
     var v = email.value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){
       field.classList.add("bad");
-      say("Please enter a valid email address.", "err");
+      say(note, "Please enter a valid email address.", "err");
       email.focus();
       return;
     }
     field.classList.remove("bad");
-    say("Email sign-in is coming very soon. Thanks for your patience!", "ok");
+    showStep2(v);
   });
   email.addEventListener("input", function(){
     field.classList.remove("bad");
-    if (note.classList.contains("err")) say("");
+    if (note.classList.contains("err")) say(note, "");
   });
+
+  /* only digits in the code box */
+  code.addEventListener("input", function(){
+    code.value = code.value.replace(/\D/g, "").slice(0, 6);
+    codefield.classList.remove("bad");
+    if (note2.classList.contains("err")) say(note2, "");
+  });
+
+  codeform.addEventListener("submit", function(e){
+    e.preventDefault();
+    if (code.value.length !== 6){
+      codefield.classList.add("bad");
+      say(note2, "Please enter the 6-digit code.", "err");
+      code.focus();
+      return;
+    }
+    say(note2, "Email sign-in is coming very soon. Thanks for your patience!", "ok");
+  });
+
+  resend.addEventListener("click", function(){
+    say(note2, "Sending codes is coming very soon.", "ok");
+    startCountdown();
+  });
+  document.getElementById("change").addEventListener("click", showStep1);
 
   Array.prototype.forEach.call(document.querySelectorAll(".sbtn"), function(b){
     b.addEventListener("click", function(){
-      say("Sign in with " + b.getAttribute("data-provider") + " is coming soon.", "ok");
+      say(note, "Sign in with " + b.getAttribute("data-provider") + " is coming soon.", "ok");
     });
   });
 </script>

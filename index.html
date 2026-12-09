@@ -1,562 +1,244 @@
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090B18">
-  <meta name="description" content="Flicksy — Every watch, in one place. Discover, track and explore movies and TV with your people.">
-  <title>Flicksy — Every watch, in one place</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flicksy – Track your shows and movies</title>
+<meta name="description" content="Track your shows and movies, and talk about them with friends.">
+<meta name="theme-color" content="#08080b">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Flicksy – Track your shows and movies">
+<meta property="og:description" content="Track your shows and movies, and talk about them with friends.">
+<meta property="og:image" content="icon.png">
+<style>
+  :root{
+    --bg:#08080b;
+    --text:#f4f4f6;
+    --muted:#a1a1ab;
+    --violet:#7c5cff;
+    --blue:#3b82f6;
+    --grad:linear-gradient(135deg,#8b5cf6 0%,#3b82f6 100%);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  a{color:inherit;text-decoration:none}
 
-  <style>
-    :root {
-      --bg: #090B18;
-      --panel: #11152A;
-      --violet: #7955F5;
-      --lavender: #A78BFA;
-      --blue: #4D8DFF;
-      --white: #F5F4FA;
-      --muted: #9295A8;
-      --line: rgba(245,244,250,.12);
-    }
+  /* ---------- poster wall ---------- */
+  .wall{
+    position:fixed;inset:0;overflow:hidden;
+  }
+  .wall-inner{
+    position:absolute;
+    left:-15%;top:-25%;
+    width:130%;height:150%;
+    display:flex;gap:18px;justify-content:center;
+    transform:rotate(-9deg);
+    transform-origin:center;
+  }
+  .col{
+    flex:1 1 0;min-width:110px;max-width:210px;
+    display:flex;flex-direction:column;gap:18px;
+    animation:drift 60s ease-in-out infinite alternate;
+  }
+  .col:nth-child(even){animation-direction:alternate-reverse;animation-duration:75s}
+  .col:nth-child(3n){animation-duration:90s}
+  @keyframes drift{
+    from{transform:translateY(-6%)}
+    to{transform:translateY(6%)}
+  }
+  .tile{
+    aspect-ratio:2/3;
+    border-radius:14px;
+    background-size:cover;background-position:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);
+    position:relative;overflow:hidden;
+    flex:0 0 auto;
+  }
+  .tile::after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.35));
+  }
+  .tile .mark{
+    position:absolute;left:12px;right:12px;bottom:12px;z-index:1;
+    height:6px;border-radius:3px;background:rgba(255,255,255,.28);
+  }
+  .tile .mark.short{right:45%;bottom:24px;background:rgba(255,255,255,.16)}
 
-    * { box-sizing: border-box; }
+  /* shade over the wall so text stays readable */
+  .shade{
+    position:fixed;inset:0;pointer-events:none;
+    background:
+      linear-gradient(180deg,rgba(8,8,11,.55) 0%,rgba(8,8,11,.10) 22%,rgba(8,8,11,.55) 55%,rgba(8,8,11,.96) 85%),
+      linear-gradient(90deg,rgba(8,8,11,.85) 0%,rgba(8,8,11,0) 55%);
+  }
 
-    html { scroll-behavior: smooth; }
+  /* ---------- layout ---------- */
+  .page{
+    position:relative;z-index:2;
+    min-height:100vh;min-height:100svh;
+    display:flex;flex-direction:column;
+    padding:max(20px,env(safe-area-inset-top)) clamp(20px,4vw,52px) max(20px,env(safe-area-inset-bottom));
+  }
+  header{display:flex;align-items:center;justify-content:space-between}
+  .logo{
+    display:flex;align-items:center;gap:10px;
+    font-weight:800;font-size:22px;letter-spacing:-.4px;
+  }
+  .logo{gap:2px}
+  .logo-mark{width:40px;height:40px;object-fit:contain;margin-left:-6px}
+  .logo-text{
+    background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .signin{
+    padding:9px 18px;border-radius:999px;
+    background:rgba(255,255,255,.10);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    font-weight:600;font-size:14px;
+    transition:background .2s;
+  }
+  .signin:hover{background:rgba(255,255,255,.18)}
 
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--white);
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-      line-height: 1.6;
-    }
+  main{flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:28px}
+  .eyebrow{
+    font-size:13px;color:var(--muted);margin-bottom:14px;
+  }
+  h1{
+    font-size:clamp(34px,6.2vw,68px);
+    line-height:1.04;letter-spacing:-1.6px;font-weight:800;
+    max-width:900px;
+  }
+  h1 span{color:rgba(244,244,246,.62)}
+  .sub{
+    margin-top:18px;max-width:480px;
+    font-size:clamp(15px,1.6vw,17px);line-height:1.5;color:var(--muted);
+  }
+  .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+  .btn{
+    display:inline-flex;align-items:center;gap:10px;
+    padding:14px 22px;border-radius:999px;
+    font-weight:600;font-size:15px;
+    transition:transform .15s,background .2s;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn svg{width:20px;height:20px;flex:none}
+  .btn-primary{background:#fff;color:#0a0a0c}
+  .btn-primary:hover{background:#ececf0}
+  .btn-ghost{background:rgba(255,255,255,.10);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .btn-ghost:hover{background:rgba(255,255,255,.18)}
+  .soon{cursor:default;color:var(--muted);font-weight:500;font-size:14px}
+  .soon:hover{background:rgba(255,255,255,.10)}
+  .web-hint{margin-top:18px;font-size:14px;color:var(--muted)}
+  .web-hint a{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
+  footer{
+    display:flex;flex-wrap:wrap;gap:10px 22px;
+    align-items:center;justify-content:space-between;
+    font-size:13px;color:var(--muted);
+  }
+  footer nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+  footer a:hover{color:var(--text)}
+  .credit{font-size:12px;opacity:.8}
 
-    .wrap {
-      width: min(1120px, calc(100% - 48px));
-      margin: auto;
-    }
-
-    header {
-      height: 84px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .wordmark {
-      font-size: 21px;
-      font-weight: 800;
-      letter-spacing: .13em;
-    }
-
-    .wordmark span { color: var(--lavender); }
-
-    nav {
-      display: flex;
-      gap: 30px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    nav a:hover { color: var(--white); }
-
-    .nav-cta, .button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 999px;
-      padding: 12px 19px;
-      font-weight: 650;
-      font-size: 14px;
-      transition: .2s;
-    }
-
-    .nav-cta, .primary {
-      background: var(--violet);
-      color: white;
-    }
-
-    .nav-cta:hover, .primary:hover {
-      background: #6845e8;
-      transform: translateY(-2px);
-    }
-
-    .hero {
-      min-height: 660px;
-      display: grid;
-      grid-template-columns: 1.04fr .96fr;
-      align-items: center;
-      gap: 56px;
-      padding: 82px 0 90px;
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      color: var(--lavender);
-      font-size: 12px;
-      font-weight: 750;
-      letter-spacing: .17em;
-      text-transform: uppercase;
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--lavender);
-      box-shadow: 0 0 18px var(--lavender);
-    }
-
-    h1 {
-      font-size: clamp(48px, 6.6vw, 78px);
-      line-height: 1.03;
-      letter-spacing: -.065em;
-      margin: 23px 0 22px;
-    }
-
-    h1 em {
-      font-style: normal;
-      color: var(--lavender);
-    }
-
-    .lead {
-      max-width: 520px;
-      color: #B7B9C8;
-      font-size: 18px;
-      line-height: 1.8;
-      margin: 0 0 32px;
-    }
-
-    .actions {
-      display: flex;
-      gap: 13px;
-      flex-wrap: wrap;
-    }
-
-    .button { padding: 14px 22px; }
-
-    .secondary {
-      border: 1px solid var(--line);
-      color: var(--white);
-    }
-
-    .secondary:hover {
-      background: rgba(255,255,255,.06);
-      transform: translateY(-2px);
-    }
-
-    .micro {
-      margin-top: 25px;
-      color: var(--muted);
-      font-size: 12px;
-      letter-spacing: .04em;
-    }
-
-    .visual {
-      position: relative;
-      min-height: 440px;
-      display: grid;
-      place-items: center;
-    }
-
-    .orb {
-      position: absolute;
-      width: 360px;
-      height: 360px;
-      border-radius: 50%;
-      background: radial-gradient(
-        circle,
-        rgba(121,85,245,.32),
-        rgba(77,141,255,.12) 48%,
-        transparent 72%
-      );
-      filter: blur(12px);
-    }
-
-    .screen {
-      position: relative;
-      width: min(100%, 440px);
-      padding: 23px;
-      border: 1px solid rgba(255,255,255,.16);
-      border-radius: 25px;
-      background: linear-gradient(145deg,#191E3B,#0D1022);
-      box-shadow: 0 35px 100px rgba(0,0,0,.45);
-      transform: rotate(-3deg);
-    }
-
-    .screen-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 22px;
-    }
-
-    .screen-label {
-      font-size: 11px;
-      color: var(--muted);
-      letter-spacing: .14em;
-      text-transform: uppercase;
-    }
-
-    .avatar {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background: linear-gradient(135deg,var(--lavender),var(--blue));
-    }
-
-    .feature-card {
-      height: 210px;
-      border-radius: 17px;
-      overflow: hidden;
-      position: relative;
-      background: linear-gradient(125deg,#22274A,#55409B 48%,#172C55);
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-    }
-
-    .feature-card:before,
-    .feature-card:after {
-      content: "";
-      position: absolute;
-      border: 1px solid rgba(255,255,255,.2);
-      transform: rotate(28deg);
-      border-radius: 45%;
-      width: 240px;
-      height: 330px;
-      top: -110px;
-      right: 18px;
-    }
-
-    .feature-card:after {
-      width: 170px;
-      height: 270px;
-      right: 90px;
-      top: -70px;
-      border-color: rgba(255,255,255,.12);
-    }
-
-    .feature-card small,
-    .feature-card strong {
-      position: relative;
-      z-index: 1;
-    }
-
-    .feature-card small {
-      font-size: 10px;
-      letter-spacing: .18em;
-      color: #E0D8FF;
-    }
-
-    .feature-card strong {
-      font-size: 28px;
-      letter-spacing: -.04em;
-      line-height: 1.1;
-      margin-top: 6px;
-    }
-
-    .progress-row {
-      display: flex;
-      justify-content: space-between;
-      margin: 19px 0 10px;
-      font-size: 12px;
-    }
-
-    .progress-row span:last-child { color: var(--lavender); }
-
-    .bar {
-      height: 5px;
-      background: #292D49;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-
-    .bar i {
-      display: block;
-      width: 68%;
-      height: 100%;
-      background: linear-gradient(90deg,var(--violet),var(--blue));
-    }
-
-    .mini-row {
-      display: grid;
-      grid-template-columns: repeat(3,1fr);
-      gap: 10px;
-      margin-top: 18px;
-    }
-
-    .mini {
-      height: 70px;
-      border-radius: 10px;
-      background: linear-gradient(145deg,#34315D,#191E39);
-      border: 1px solid rgba(255,255,255,.07);
-    }
-
-    .mini:nth-child(2) {
-      background: linear-gradient(145deg,#5B344E,#25203D);
-    }
-
-    .mini:nth-child(3) {
-      background: linear-gradient(145deg,#234C65,#1B2342);
-    }
-
-    section.info {
-      padding: 80px 0;
-      border-top: 1px solid var(--line);
-    }
-
-    .section-head {
-      max-width: 620px;
-      margin-bottom: 35px;
-    }
-
-    .section-head h2 {
-      font-size: clamp(30px,4vw,43px);
-      letter-spacing: -.045em;
-      line-height: 1.15;
-      margin: 12px 0;
-    }
-
-    .section-head p { color: var(--muted); }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(3,1fr);
-      gap: 15px;
-    }
-
-    .tile {
-      padding: 25px;
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      background: rgba(17,21,42,.62);
-    }
-
-    .num {
-      font-size: 12px;
-      color: var(--lavender);
-      letter-spacing: .12em;
-    }
-
-    .tile h3 {
-      font-size: 19px;
-      margin: 20px 0 8px;
-    }
-
-    .tile p {
-      color: var(--muted);
-      font-size: 14px;
-      margin: 0;
-    }
-
-    footer {
-      border-top: 1px solid var(--line);
-      padding: 28px 0;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .foot {
-      display: flex;
-      justify-content: space-between;
-      gap: 18px;
-      flex-wrap: wrap;
-    }
-
-    .foot strong {
-      color: var(--white);
-      letter-spacing: .12em;
-    }
-
-    @media(max-width:800px) {
-      nav { display: none; }
-      .hero {
-        grid-template-columns: 1fr;
-        gap: 20px;
-        padding: 70px 0 60px;
-      }
-      .visual { min-height: 380px; }
-      .grid { grid-template-columns: 1fr; }
-    }
-
-    @media(max-width:460px) {
-      .wrap { width: calc(100% - 32px); }
-      header { height: 72px; }
-      .nav-cta { padding: 10px 14px; font-size: 12px; }
-      .hero { padding-top: 55px; }
-      .lead { font-size: 16px; }
-      .visual { min-height: 330px; }
-      .screen { padding: 16px; }
-      .feature-card { height: 175px; }
-      .mini { height: 55px; }
-    }
-  </style>
+  @media (max-width:640px){
+    /* phone: 3 big columns of posters, text at the bottom of the first screen,
+       footer below the fold (scroll to see it) */
+    .wall-inner{left:-22%;width:150%;gap:12px}
+    .col{min-width:0;max-width:none;gap:12px}
+    .col:nth-child(n+5){display:none}
+    h1{font-size:44px;letter-spacing:-1.2px}
+    .actions{flex-direction:column;gap:10px}
+    .btn{width:100%;justify-content:center;padding:17px 22px;font-size:16px}
+    .web-hint{font-size:13px}
+    main{min-height:calc(100svh - 96px);padding-bottom:36px}
+    footer{flex-direction:column;align-items:flex-start;padding-bottom:12px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .col{animation:none}
+  }
+</style>
 </head>
-
 <body>
 
-  <header class="wrap">
-    <a class="wordmark" href="#">FLICKSY<span>.</span></a>
+<!-- poster wall (filled by script below) -->
+<div class="wall"><div class="wall-inner" id="wall"></div></div>
+<div class="shade"></div>
 
-    <nav>
-      <a href="#discover">Discover</a>
-      <a href="#track">Track</a>
-      <a href="#community">Community</a>
-    </nav>
-
-    <a class="nav-cta"
-       href="https://t.me/flicksyrobot"
-       target="_blank">
-      Explore Flicksy ↗
+<div class="page">
+  <header>
+    <a class="logo" href="index.html" aria-label="Flicksy">
+      <img class="logo-mark" src="logo.png" alt="" width="40" height="40">
+      <span class="logo-text">Flicksy</span>
     </a>
+    <a class="signin" href="login.html">Sign in</a>
   </header>
 
   <main>
+    <div class="eyebrow">Movies and series, with the people you know</div>
+    <h1>Track your shows and movies<br><span>Talk about them with friends</span></h1>
+    <p class="sub">A fast, beautiful watchlist, and the people watching the same episode as you.</p>
 
-    <div class="wrap hero">
-
-      <div>
-        <div class="eyebrow">
-          <span class="dot"></span>
-          Social entertainment
-        </div>
-
-        <h1>
-          Every watch,<br>
-          <em>in one place.</em>
-        </h1>
-
-        <p class="lead">
-          Your movies. Your shows. Your people.
-          Keep track of what you watch, discover what's next,
-          and make every screen story part of your world.
-        </p>
-
-        <div class="actions">
-          <a class="button primary"
-             href="https://t.me/flicksyrobot"
-             target="_blank">
-            Get started ↗
-          </a>
-
-          <a class="button secondary"
-             href="https://www.instagram.com/flicksyapp/"
-             target="_blank">
-            Follow the story
-          </a>
-        </div>
-
-        <div class="micro">
-          DISCOVER. TRACK. EXPLORE.
-        </div>
-      </div>
-
-      <div class="visual">
-        <div class="orb"></div>
-
-        <div class="screen">
-
-          <div class="screen-top">
-            <span class="screen-label">Your screen life</span>
-            <span class="avatar"></span>
-          </div>
-
-          <div class="feature-card">
-            <small>YOUR NEXT CHAPTER</small>
-            <strong>
-              A world of stories<br>
-              worth keeping.
-            </strong>
-          </div>
-
-          <div class="progress-row">
-            <span>Watching journey</span>
-            <span>In progress</span>
-          </div>
-
-          <div class="bar"><i></i></div>
-
-          <div class="mini-row">
-            <div class="mini"></div>
-            <div class="mini"></div>
-            <div class="mini"></div>
-          </div>
-
-        </div>
-      </div>
-
+    <div class="actions">
+      <a class="btn btn-primary" href="login.html">Get started</a>
+      <span class="btn btn-ghost soon">Android · iOS · Desktop apps coming soon</span>
     </div>
-
-    <section class="info" id="discover">
-      <div class="wrap">
-
-        <div class="section-head">
-          <div class="eyebrow">A little more than a watchlist</div>
-          <h2>Make room for every story.</h2>
-          <p>
-            One home for the things you watch
-            and the people you share them with.
-          </p>
-        </div>
-
-        <div class="grid">
-
-          <article class="tile">
-            <div class="num">01 / DISCOVER</div>
-            <h3>Find your next favourite</h3>
-            <p>
-              Explore movies and series, follow curiosity,
-              and keep good recommendations close.
-            </p>
-          </article>
-
-          <article class="tile" id="track">
-            <div class="num">02 / TRACK</div>
-            <h3>Keep your place</h3>
-            <p>
-              Track what you've watched, what you're watching,
-              and what's waiting on your list.
-            </p>
-          </article>
-
-          <article class="tile" id="community">
-            <div class="num">03 / CONNECT</div>
-            <h3>Share the experience</h3>
-            <p>
-              Follow friends, exchange thoughts,
-              and turn watching into a shared conversation.
-            </p>
-          </article>
-
-        </div>
-      </div>
-    </section>
-
+    <p class="web-hint">Also available as a <a href="https://t.me/flicksyrobot" target="_blank" rel="noopener">Telegram Mini App</a>. One account, everywhere.</p>
   </main>
 
   <footer>
-    <div class="wrap foot">
-      <strong>FLICKSY</strong>
-      <span>Every watch, in one place.</span>
-      <span>© <span id="year">2026</span> Flicksy</span>
-    </div>
+    <nav>
+      <a href="#">Our story</a>
+      <a href="#">Privacy</a>
+      <a href="#">Terms</a>
+      <a href="#">Support</a>
+    </nav>
+    <div class="credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</div>
   </footer>
+</div>
 
-  <script>
-    document.getElementById("year").textContent =
-      new Date().getFullYear();
-  </script>
+<script>
+  /* ------------------------------------------------------------
+     Poster wall.
+     POSTERS: when we have real poster links, put them in this list
+     (one link per line, in quotes, separated by commas).
+     Until then the wall shows colourful placeholder cards.
+  ------------------------------------------------------------ */
+  var POSTERS = [
+    // "https://image.tmdb.org/t/p/w342/xxxxxxxx.jpg",
+  ];
 
+  var wall = document.getElementById("wall");
+  var COLS = 9, PER_COL = 6;
+  var hues = [262, 232, 280, 215, 250, 300, 200, 270, 240];
+
+  function tileStyle(i, c){
+    if (POSTERS.length){
+      var url = POSTERS[(i * 7 + c * 3) % POSTERS.length];
+      return "background-image:url('" + url + "')";
+    }
+    var h = hues[(i + c * 2) % hues.length];
+    var h2 = (h + 40) % 360;
+    return "background-image:linear-gradient(160deg,hsl(" + h + ",65%,38%),hsl(" + h2 + ",70%,16%))";
+  }
+
+  var html = "";
+  for (var c = 0; c < COLS; c++){
+    html += '<div class="col" style="margin-top:' + ((c % 3) * -50) + 'px">';
+    for (var i = 0; i < PER_COL; i++){
+      var extra = POSTERS.length ? "" : '<span class="mark short"></span><span class="mark"></span>';
+      html += '<div class="tile" style="' + tileStyle(i, c) + '">' + extra + '</div>';
+    }
+    html += "</div>";
+  }
+  wall.innerHTML = html;
+</script>
 </body>
 </html>

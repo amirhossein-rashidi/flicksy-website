@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Flicksy – Track your shows and movies</title>
-<meta name="description" content="Track your shows and movies, and talk about them with friends.">
+<title>Flicksy – Every watch, in one place</title>
+<meta name="description" content="Track movies and series, rate what you've seen, and share lists with the people you watch with. Every watch, in one place.">
 <meta name="theme-color" content="#090B18">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Flicksy – Track your shows and movies">
-<meta property="og:description" content="Track your shows and movies, and talk about them with friends.">
+<meta property="og:title" content="Flicksy – Every watch, in one place">
+<meta property="og:description" content="Track movies and series, rate what you've seen, and share lists with the people you watch with.">
 <meta property="og:image" content="icon.png">
 <style>
   :root{
@@ -75,7 +75,7 @@
   }
   .tile .mark.short{right:45%;bottom:24px;background:rgba(255,255,255,.16)}
 
-  /* shade over the wall so text stays readable */
+  /* shade over the wall so text stays readable, plus brand lighting */
   .shade{
     position:fixed;inset:0;pointer-events:none;
     background:
@@ -94,10 +94,9 @@
   }
   header{display:flex;align-items:center;justify-content:space-between}
   .logo{
-    display:flex;align-items:center;gap:10px;
+    display:flex;align-items:center;gap:2px;
     font-weight:800;font-size:22px;letter-spacing:-.4px;
   }
-  .logo{gap:2px}
   .logo-mark{width:40px;height:40px;object-fit:contain;margin-left:-6px}
   .logo-text{
     background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;
@@ -120,7 +119,9 @@
     line-height:1.04;letter-spacing:-1.6px;font-weight:800;
     max-width:900px;
   }
-  h1 span{color:rgba(244,244,246,.62)}
+  h1 span{
+    background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+  }
   .sub{
     margin-top:18px;max-width:480px;
     font-size:clamp(15px,1.6vw,17px);line-height:1.5;color:var(--muted);
@@ -133,13 +134,10 @@
     transition:transform .15s,background .2s;
   }
   .btn:active{transform:scale(.97)}
-  .btn svg{width:20px;height:20px;flex:none}
   .btn-primary{background:#fff;color:#0a0a0c}
   .btn-primary:hover{background:#ececf0}
   .btn-ghost{background:rgba(255,255,255,.10);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-  .btn-ghost:hover{background:rgba(255,255,255,.18)}
   .soon{cursor:default;color:var(--muted);font-weight:500;font-size:14px}
-  .soon:hover{background:rgba(255,255,255,.10)}
   .web-hint{margin-top:18px;font-size:14px;color:var(--muted)}
   .web-hint a{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 
@@ -187,8 +185,8 @@
 
   <main>
     <div class="eyebrow">Movies and series, with the people you know</div>
-    <h1>Track your shows and movies<br><span>Talk about them with friends</span></h1>
-    <p class="sub">A fast, beautiful watchlist, and the people watching the same episode as you.</p>
+    <h1>Every watch,<br><span>in one place.</span></h1>
+    <p class="sub">Track movies and series, rate what you've seen, and share lists with the people you watch with.</p>
 
     <div class="actions">
       <a class="btn btn-primary" href="login.html">Get started</a>

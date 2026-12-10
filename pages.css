@@ -1,0 +1,69 @@
+/* Flicksy – shared style for the information pages (story, privacy, terms, support) */
+:root{
+  --bg:#090B18;
+  --text:#F5F4FA;
+  --muted:#9295A8;
+  --violet-soft:#A78BFA;
+  --grad:linear-gradient(135deg,#A78BFA 0%,#7955F5 45%,#4D8DFF 100%);
+  --line:rgba(255,255,255,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;line-height:1.65;overflow-x:hidden;
+  background-image:
+    radial-gradient(circle at 12% -8%,rgba(121,85,245,.38),transparent 45%),
+    radial-gradient(circle at 100% 100%,rgba(77,141,255,.22),transparent 45%);
+  background-attachment:fixed;
+}
+a{color:inherit}
+.wrap{width:100%;max-width:780px;margin:0 auto;padding:0 clamp(20px,4vw,32px)}
+
+header.bar{display:flex;align-items:center;justify-content:space-between;height:76px}
+.logo{display:inline-flex;align-items:center;gap:2px;font-weight:800;font-size:22px;letter-spacing:-.4px;text-decoration:none}
+.logo img{width:40px;height:40px;object-fit:contain;margin-left:-6px}
+.logo span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{
+  padding:9px 18px;border-radius:999px;font-weight:600;font-size:14px;text-decoration:none;
+  background:rgba(255,255,255,.07);border:1px solid var(--line);transition:background .2s;
+}
+.pill:hover{background:rgba(255,255,255,.14)}
+
+main{padding:clamp(28px,6vw,64px) 0 clamp(36px,6vw,72px)}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--violet-soft);margin-bottom:12px}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.08;letter-spacing:-.04em;font-weight:800}
+h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.updated{margin-top:12px;font-size:14px;color:var(--muted)}
+.intro{margin-top:20px;font-size:18px;color:#c9cadb}
+
+.card{
+  margin-top:34px;border-radius:26px;padding:clamp(22px,4vw,38px);
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));
+  border:1px solid var(--line);
+}
+.card h2{font-size:20px;letter-spacing:-.02em;font-weight:700;margin-top:30px}
+.card h2:first-child{margin-top:0}
+.card p,.card li{margin-top:10px;color:#c9cadb;font-size:16px}
+.card ul{margin:10px 0 0 22px}
+.card li{margin-top:6px}
+.card strong{color:var(--text)}
+.card a{color:var(--text);text-underline-offset:3px}
+
+.btn{
+  display:inline-flex;align-items:center;gap:10px;margin-top:18px;
+  padding:14px 24px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;
+  background:var(--grad);color:#fff;box-shadow:0 10px 34px rgba(121,85,245,.45);
+}
+
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:13px}
+.foot{display:flex;flex-wrap:wrap;gap:12px 26px;justify-content:space-between;align-items:center}
+.foot nav{display:flex;flex-wrap:wrap;gap:8px 22px}
+.foot a{text-decoration:none}
+.foot a:hover,.foot a[aria-current]{color:var(--text)}
+.credit{font-size:12px;opacity:.85;max-width:420px}
+
+@media (max-width:560px){
+  .foot{flex-direction:column;align-items:flex-start}
+}

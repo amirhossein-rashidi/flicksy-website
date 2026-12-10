@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flicksy</title>
+<meta name="description" content="Your Flicksy library.">
+<meta name="theme-color" content="#090B18">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  :root{
+    --bg:#090B18;
+    --side:#0c0f21;
+    --card:#11152A;
+    --text:#F5F4FA;
+    --muted:#9295A8;
+    --violet:#7955F5;
+    --violet-soft:#A78BFA;
+    --blue:#4D8DFF;
+    --grad:linear-gradient(135deg,#A78BFA 0%,#7955F5 45%,#4D8DFF 100%);
+    --line:rgba(255,255,255,.09);
+    --glass:rgba(255,255,255,.05);
+    --side-w:248px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.5;overflow-x:hidden;
+  }
+  a{color:inherit;text-decoration:none}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer;background:none;border:0}
+  svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* ---------- shell ---------- */
+  .shell{display:grid;grid-template-columns:var(--side-w) 1fr;min-height:100vh;min-height:100svh}
+  aside.side{
+    position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;
+    padding:20px 14px;background:var(--side);border-right:1px solid var(--line);
+  }
+  .logo{display:flex;align-items:center;gap:2px;font-weight:800;font-size:22px;letter-spacing:-.4px;padding:0 8px 18px}
+  .logo img{width:38px;height:38px;object-fit:contain;margin-left:-6px}
+  .logo span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  nav.menu{display:flex;flex-direction:column;gap:4px}
+  .nav-btn{
+    display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;border-radius:14px;
+    color:var(--muted);font-weight:600;font-size:15px;text-align:left;transition:background .2s,color .2s;
+  }
+  .nav-btn:hover{background:var(--glass);color:var(--text)}
+  .nav-btn.on{background:rgba(121,85,245,.16);color:var(--text)}
+  .nav-btn.on svg{stroke:var(--violet-soft)}
+  .side-foot{margin-top:auto}
+  .me{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;background:var(--glass);border:1px solid var(--line);width:100%;text-align:left}
+  .avatar{
+    width:40px;height:40px;border-radius:50%;background:var(--grad);display:grid;place-items:center;
+    font-weight:800;font-size:16px;flex:none;
+  }
+  .me b{display:block;font-size:14px;line-height:1.2}
+  .me small{color:var(--muted);font-size:12px}
+
+  .main{min-width:0;display:flex;flex-direction:column}
+  .top{
+    position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;
+    padding:14px clamp(16px,3vw,36px);
+    background:linear-gradient(180deg,rgba(9,11,24,.92),rgba(9,11,24,.7));
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);
+  }
+  .m-logo{display:none;align-items:center;font-weight:800;font-size:20px}
+  .m-logo img{width:34px;height:34px;object-fit:contain;margin-left:-4px}
+  .m-logo span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .search{
+    flex:1;max-width:520px;display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;
+    border-radius:999px;background:var(--glass);border:1px solid var(--line);color:var(--muted);
+  }
+  .search input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:15px;color:var(--text)}
+  .search input::placeholder{color:var(--muted)}
+  .search:focus-within{border-color:var(--violet-soft);box-shadow:0 0 0 4px rgba(121,85,245,.2)}
+  .top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);color:var(--muted);position:relative}
+  .icon-btn:hover{color:var(--text)}
+  .dot{position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--violet-soft);box-shadow:0 0 8px var(--violet-soft)}
+
+  .content{padding:clamp(18px,3vw,36px);max-width:1180px;width:100%;margin:0 auto}
+  .view{display:none}
+  .view.on{display:block;animation:in .35s ease}
+  @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  h1{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.035em;font-weight:800}
+  h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);margin-top:4px}
+  .sec{margin-top:34px}
+  .sec-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+  .sec-h h2{font-size:19px;letter-spacing:-.02em;font-weight:700}
+  .sec-h a{font-size:13px;color:var(--muted)}
+  .sec-h a:hover{color:var(--text)}
+
+  /* placeholder posters */
+  .ph{background-size:cover;background-position:center;position:relative;overflow:hidden}
+  .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(0,0,0,.3))}
+  .h0{background-image:linear-gradient(160deg,hsl(262,65%,40%),hsl(302,70%,16%))}
+  .h1{background-image:linear-gradient(160deg,hsl(232,65%,40%),hsl(272,70%,16%))}
+  .h2{background-image:linear-gradient(160deg,hsl(280,65%,40%),hsl(320,70%,16%))}
+  .h3{background-image:linear-gradient(160deg,hsl(215,65%,40%),hsl(255,70%,16%))}
+  .h4{background-image:linear-gradient(160deg,hsl(250,65%,40%),hsl(290,70%,16%))}
+  .h5{background-image:linear-gradient(160deg,hsl(200,65%,38%),hsl(240,70%,16%))}
+
+  .hscroll{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+  .hscroll::-webkit-scrollbar{display:none}
+
+  /* up next cards */
+  .ep{
+    flex:0 0 clamp(250px,26vw,300px);display:flex;gap:14px;padding:12px;border-radius:20px;
+    background:var(--glass);border:1px solid var(--line);
+  }
+  .ep .ph{width:64px;aspect-ratio:2/3;border-radius:11px;flex:none}
+  .ep b{display:block;font-size:15px}
+  .ep small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.1);margin:14px 0 12px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--grad);border-radius:3px}
+  .chip{display:inline-block;font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;background:rgba(121,85,245,.18);color:var(--violet-soft)}
+
+  /* posters row */
+  .poster{flex:0 0 clamp(120px,13vw,150px)}
+  .poster .ph{aspect-ratio:2/3;border-radius:14px;box-shadow:0 10px 26px rgba(0,0,0,.4)}
+  .poster b{display:block;font-size:14px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .poster small{color:var(--muted);font-size:12px}
+
+  /* list cards (stacked posters) */
+  .stack{position:relative;height:96px;width:100%}
+  .stack .ph{position:absolute;top:0;width:64px;aspect-ratio:2/3;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12)}
+  .stack .ph:nth-child(1){left:0;z-index:3}
+  .stack .ph:nth-child(2){left:26px;z-index:2;transform:scale(.94);transform-origin:left center}
+  .stack .ph:nth-child(3){left:52px;z-index:1;transform:scale(.88);transform-origin:left center}
+  .lcard{
+    flex:0 0 clamp(210px,22vw,250px);padding:16px;border-radius:20px;background:var(--glass);border:1px solid var(--line);
+  }
+  .lcard b{display:block;margin-top:12px;font-size:15px}
+  .lcard small{color:var(--muted);font-size:13px}
+
+  /* grids */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  .newlist{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:158px;
+    border-radius:20px;border:1.5px dashed rgba(167,139,250,.4);color:var(--violet-soft);font-weight:600;
+    background:rgba(121,85,245,.06);
+  }
+  .newlist:hover{background:rgba(121,85,245,.14)}
+
+  .seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--glass);border:1px solid var(--line);margin-top:18px}
+  .seg button{padding:9px 18px;border-radius:999px;font-weight:600;font-size:14px;color:var(--muted)}
+  .seg button.on{background:rgba(255,255,255,.12);color:var(--text)}
+
+  .empty{
+    margin-top:34px;padding:clamp(34px,7vw,70px) 20px;text-align:center;border-radius:26px;
+    border:1px dashed var(--line);background:var(--glass);
+  }
+  .empty svg{width:40px;height:40px;stroke:var(--violet-soft);margin-bottom:14px}
+  .empty h3{font-size:19px}
+  .empty p{color:var(--muted);margin-top:6px;max-width:380px;margin-inline:auto}
+
+  /* profile */
+  .cover{height:150px;border-radius:26px;background:
+    radial-gradient(circle at 20% 20%,rgba(167,139,250,.55),transparent 55%),
+    radial-gradient(circle at 90% 90%,rgba(77,141,255,.5),transparent 55%),#161a35;border:1px solid var(--line)}
+  .pf-head{display:flex;align-items:flex-end;gap:16px;margin:-44px 0 0 22px;flex-wrap:wrap}
+  .pf-head .avatar{width:92px;height:92px;font-size:34px;border:4px solid var(--bg)}
+  .pf-head h1{font-size:26px}
+  .stats{display:flex;gap:26px;margin:22px 0 0 4px;flex-wrap:wrap}
+  .stats div b{display:block;font-size:22px;letter-spacing:-.02em}
+  .stats div small{color:var(--muted);font-size:13px}
+
+  .tabbar{display:none}
+  .note{margin-top:34px;font-size:12.5px;color:var(--muted);text-align:center}
+
+  /* ---------- medium: icon rail ---------- */
+  @media (max-width:1060px){
+    :root{--side-w:78px}
+    .logo span,.nav-btn span,.me div{display:none}
+    .logo{justify-content:center;padding:0 0 18px}
+    .logo img{margin-left:0}
+    .nav-btn{justify-content:center;padding:13px}
+    .me{justify-content:center;padding:8px}
+  }
+  /* ---------- phones: bottom tab bar ---------- */
+  @media (max-width:720px){
+    .shell{grid-template-columns:1fr}
+    aside.side{display:none}
+    .m-logo{display:flex}
+    .search{display:none}
+    .content{padding-bottom:110px}
+    .tabbar{
+      position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;
+      padding:8px 6px max(10px,env(safe-area-inset-bottom));
+      background:rgba(12,15,33,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);
+    }
+    .tabbar button{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;padding:6px 0;color:var(--muted);font-size:11px;font-weight:600}
+    .tabbar button.on{color:var(--text)}
+    .tabbar button.on svg{stroke:var(--violet-soft)}
+    .ep{flex-basis:78vw}
+    .grid{grid-template-columns:1fr 1fr;gap:10px}
+    .grid .lcard{padding:12px}
+    .newlist{min-height:140px}
+  }
+  @media (prefers-reduced-motion:reduce){.view.on{animation:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <aside class="side">
+    <a class="logo" href="index.html" aria-label="Flicksy home"><img src="logo.png" alt="" width="38" height="38"><span>Flicksy</span></a>
+    <nav class="menu" id="menu"></nav>
+    <div class="side-foot">
+      <button class="me" type="button" data-go="profile">
+        <div class="avatar">A</div>
+        <div><b>Your name</b><small>@username</small></div>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <a class="m-logo" href="index.html" aria-label="Flicksy home"><img src="logo.png" alt="" width="34" height="34"><span>Flicksy</span></a>
+      <label class="search">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Search movies, series and people" autocomplete="off">
+      </label>
+      <div class="top-r">
+        <button class="icon-btn" type="button" aria-label="Notifications">
+          <svg class="i" viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+          <span class="dot"></span>
+        </button>
+        <a class="icon-btn" href="login.html" aria-label="Sign out" title="Sign out">
+          <svg class="i" viewBox="0 0 24 24"><path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4M19 12H9"/></svg>
+        </a>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- HOME -->
+      <section class="view" id="view-home">
+        <h1 id="hello">Good evening</h1>
+        <p class="sub">Here is what is waiting for you.</p>
+
+        <div class="sec">
+          <div class="sec-h"><h2>Up next</h2><a href="#library">See all</a></div>
+          <div class="hscroll">
+            <div class="ep"><div class="ph h0"></div><div><b>Midnight Harbor</b><small>S2 · E4</small><div class="bar"><i style="width:62%"></i></div><span class="chip">Mark as watched</span></div></div>
+            <div class="ep"><div class="ph h3"></div><div><b>The Long Winter</b><small>S1 · E7</small><div class="bar"><i style="width:30%"></i></div><span class="chip">Mark as watched</span></div></div>
+            <div class="ep"><div class="ph h2"></div><div><b>Paper Lanterns</b><small>S3 · E1</small><div class="bar"><i style="width:8%"></i></div><span class="chip">Mark as watched</span></div></div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-h"><h2>Popular lists this week</h2><a href="#discover">Explore</a></div>
+          <div class="hscroll">
+            <div class="lcard"><div class="stack"><div class="ph h0"></div><div class="ph h4"></div><div class="ph h1"></div></div><b>Cozy rainy nights</b><small>by Sara · 1.2k followers</small></div>
+            <div class="lcard"><div class="stack"><div class="ph h3"></div><div class="ph h2"></div><div class="ph h5"></div></div><b>Mind-bending finales</b><small>by Reza · 860 followers</small></div>
+            <div class="lcard"><div class="stack"><div class="ph h1"></div><div class="ph h5"></div><div class="ph h0"></div></div><b>Watch with the family</b><small>by Nika · 640 followers</small></div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-h"><h2>Trending now</h2><a href="#discover">Discover</a></div>
+          <div class="hscroll">
+            <div class="poster"><div class="ph h1"></div><b>The Last Orchard</b><small>Movie · 2026</small></div>
+            <div class="poster"><div class="ph h4"></div><b>Glass Kingdom</b><small>Series · 2026</small></div>
+            <div class="poster"><div class="ph h0"></div><b>Northern Lights</b><small>Movie · 2025</small></div>
+            <div class="poster"><div class="ph h5"></div><b>Silent Tide</b><small>Series · 2026</small></div>
+            <div class="poster"><div class="ph h2"></div><b>Paper Lanterns</b><small>Series · 2025</small></div>
+            <div class="poster"><div class="ph h3"></div><b>Echo Valley</b><small>Movie · 2026</small></div>
+            <div class="poster"><div class="ph h4"></div><b>Red Compass</b><small>Movie · 2024</small></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DISCOVER -->
+      <section class="view" id="view-discover">
+        <h1>Discover</h1>
+        <p class="sub">Find movies, series and people.</p>
+        <div class="seg" id="seg-kind"><button class="on" type="button">All</button><button type="button">Movies</button><button type="button">Series</button></div>
+        <div class="seg" id="seg-what" style="margin-left:8px"><button class="on" type="button">Titles</button><button type="button">People</button></div>
+        <div class="empty">
+          <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <h3>Start typing to search</h3>
+          <p>Use the search bar above to find a title, an actor or a friend.</p>
+        </div>
+        <div class="sec">
+          <div class="sec-h"><h2>Popular lists</h2></div>
+          <div class="hscroll">
+            <div class="lcard"><div class="stack"><div class="ph h0"></div><div class="ph h4"></div><div class="ph h1"></div></div><b>Cozy rainy nights</b><small>by Sara · 1.2k followers</small></div>
+            <div class="lcard"><div class="stack"><div class="ph h3"></div><div class="ph h2"></div><div class="ph h5"></div></div><b>Mind-bending finales</b><small>by Reza · 860 followers</small></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACTIVITY -->
+      <section class="view" id="view-activity">
+        <h1>Activity</h1>
+        <p class="sub">What the people you follow are watching.</p>
+        <div class="empty">
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+          <h3>Nothing here yet</h3>
+          <p>Follow friends to see what they watch and rate.</p>
+        </div>
+      </section>
+
+      <!-- LIBRARY -->
+      <section class="view" id="view-library">
+        <h1>Library</h1>
+        <p class="sub">Your watchlist, your history and your lists.</p>
+        <div class="seg"><button class="on" type="button">Lists</button><button type="button">Watchlist</button><button type="button">Watched</button></div>
+        <div class="sec" style="margin-top:22px">
+          <div class="grid">
+            <div class="lcard" style="flex:none"><div class="stack"><div class="ph h0"></div><div class="ph h4"></div><div class="ph h1"></div></div><b>Favorites</b><small>12 titles</small></div>
+            <div class="lcard" style="flex:none"><div class="stack"><div class="ph h3"></div><div class="ph h2"></div><div class="ph h5"></div></div><b>Weekend plans</b><small>6 titles</small></div>
+            <div class="lcard" style="flex:none"><div class="stack"><div class="ph h1"></div><div class="ph h5"></div><div class="ph h0"></div></div><b>Watch with friends</b><small>9 titles</small></div>
+            <button class="newlist" type="button">
+              <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New list
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROFILE -->
+      <section class="view" id="view-profile">
+        <div class="cover"></div>
+        <div class="pf-head">
+          <div class="avatar">A</div>
+          <div><h1>Your name</h1><p class="sub">@username · Flicksy ID 12345678</p></div>
+        </div>
+        <div class="stats">
+          <div><b>128</b><small>Watched</small></div>
+          <div><b>6</b><small>Lists</small></div>
+          <div><b>24</b><small>Followers</small></div>
+          <div><b>31</b><small>Following</small></div>
+        </div>
+        <div class="sec">
+          <div class="sec-h"><h2>My activity</h2></div>
+          <div class="hscroll">
+            <div class="poster"><div class="ph h1"></div><b>The Last Orchard</b><small>Rated 9</small></div>
+            <div class="poster"><div class="ph h4"></div><b>Glass Kingdom</b><small>Watched</small></div>
+            <div class="poster"><div class="ph h0"></div><b>Northern Lights</b><small>Rated 8</small></div>
+            <div class="poster"><div class="ph h5"></div><b>Silent Tide</b><small>Watching</small></div>
+          </div>
+        </div>
+      </section>
+
+      <p class="note">Preview with sample content. Your real library will appear here after sign-in is connected.</p>
+    </main>
+  </div>
+</div>
+
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+
+<script>
+  var TABS = [
+    {id:"home",     label:"Home",     icon:'<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/>'},
+    {id:"discover", label:"Discover", icon:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'},
+    {id:"activity", label:"Activity", icon:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'},
+    {id:"library",  label:"Library",  icon:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'},
+    {id:"profile",  label:"Profile",  icon:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'}
+  ];
+
+  function btn(t, cls){
+    return '<button type="button" class="' + cls + '" data-go="' + t.id + '"><svg class="i" viewBox="0 0 24 24">' + t.icon + '</svg><span>' + t.label + '</span></button>';
+  }
+  document.getElementById("menu").innerHTML = TABS.map(function(t){ return btn(t, "nav-btn"); }).join("");
+  document.getElementById("tabbar").innerHTML = TABS.map(function(t){ return btn(t, ""); }).join("");
+
+  function go(id){
+    if (!TABS.some(function(t){ return t.id === id; })) id = "home";
+    Array.prototype.forEach.call(document.querySelectorAll(".view"), function(v){
+      v.classList.toggle("on", v.id === "view-" + id);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function(b){
+      b.classList.toggle("on", b.getAttribute("data-go") === id && !b.classList.contains("me"));
+    });
+    if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener("click", function(e){
+    var b = e.target.closest("[data-go]");
+    if (b){ go(b.getAttribute("data-go")); }
+  });
+  window.addEventListener("hashchange", function(){ go(location.hash.slice(1)); });
+
+  /* typing in the search bar opens Discover */
+  document.getElementById("q").addEventListener("focus", function(){ go("discover"); });
+
+  /* the little pill groups (All/Movies/Series etc.) just switch their highlight for now */
+  Array.prototype.forEach.call(document.querySelectorAll(".seg"), function(seg){
+    seg.addEventListener("click", function(e){
+      var b = e.target.closest("button"); if (!b) return;
+      Array.prototype.forEach.call(seg.children, function(c){ c.classList.toggle("on", c === b); });
+    });
+  });
+
+  /* greeting by the hour */
+  var h = new Date().getHours();
+  document.getElementById("hello").textContent = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+
+  go(location.hash.slice(1));
+</script>
+</body>
+</html>

@@ -40,46 +40,37 @@
   }
   a{color:inherit;text-decoration:none}
 
-  /* ---------- poster wall ---------- */
-  .wall{
-    position:fixed;inset:0;overflow:hidden;
+  /* ---------- film strips (background) ---------- */
+  .wall{position:fixed;inset:0;overflow:hidden;--th:clamp(118px,17vh,176px)}
+  .wall-inner{position:absolute;inset:0}
+  .strip{
+    position:absolute;left:50%;top:var(--y);
+    display:flex;gap:6px;padding:17px 0;
+    background-color:#0b0a1f;
+    box-shadow:inset 0 1px 0 rgba(167,139,250,.30),inset 0 -1px 0 rgba(167,139,250,.30),0 12px 30px rgba(0,0,0,.45);
+    will-change:transform;
+    animation:drift var(--dur) ease-in-out var(--delay) infinite alternate;
   }
-  .wall-inner{
-    position:absolute;
-    left:-15%;top:-25%;
-    width:130%;height:150%;
-    display:flex;gap:18px;justify-content:center;
-    transform:rotate(-9deg);
-    transform-origin:center;
+  .strip:nth-child(even){animation-direction:alternate-reverse}
+  .strip::before,.strip::after{
+    content:"";position:absolute;left:0;right:0;height:17px;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='11'%3E%3Crect x='4' y='1' width='13' height='9' rx='3' fill='%23ddd6ff' fill-opacity='.85'/%3E%3C/svg%3E") repeat-x center/26px 11px;
   }
-  .col{
-    flex:1 1 0;min-width:110px;max-width:210px;
-    display:flex;flex-direction:column;gap:18px;
-    animation:drift 60s ease-in-out infinite alternate;
-  }
-  .col:nth-child(even){animation-direction:alternate-reverse;animation-duration:75s}
-  .col:nth-child(3n){animation-duration:90s}
+  .strip::before{top:0}
+  .strip::after{bottom:0}
   @keyframes drift{
-    from{transform:translateY(-6%)}
-    to{transform:translateY(6%)}
+    from{transform:translate(-50%,-50%) rotate(var(--ang)) translateX(calc(var(--amp) * -1))}
+    to{transform:translate(-50%,-50%) rotate(var(--ang)) translateX(var(--amp))}
   }
   .tile{
-    aspect-ratio:2/3;
-    border-radius:14px;
+    flex:0 0 auto;height:var(--th);aspect-ratio:2/3;
+    border-radius:3px;position:relative;overflow:hidden;
     background-size:cover;background-position:center;
-    box-shadow:0 10px 30px rgba(0,0,0,.45);
-    position:relative;overflow:hidden;
-    flex:0 0 auto;
   }
   .tile::after{
     content:"";position:absolute;inset:0;
-    background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.35));
+    background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.30));
   }
-  .tile .mark{
-    position:absolute;left:12px;right:12px;bottom:12px;z-index:1;
-    height:6px;border-radius:3px;background:rgba(255,255,255,.28);
-  }
-  .tile .mark.short{right:45%;bottom:24px;background:rgba(255,255,255,.16)}
 
   /* shade over the wall so text stays readable, plus brand lighting */
   .shade{
@@ -157,20 +148,26 @@
   .credit{font-size:12px;opacity:.8}
 
   @media (max-width:640px){
-    /* phone: 3 big columns of posters, text at the bottom of the first screen,
-       footer below the fold (scroll to see it) */
-    .wall-inner{left:-22%;width:150%;gap:12px}
-    .col{min-width:0;max-width:none;gap:12px}
-    .col:nth-child(n+5){display:none}
-    h1{font-size:44px;letter-spacing:-1.2px}
-    .actions{flex-direction:column;gap:10px}
-    .btn{width:100%;justify-content:center;padding:17px 22px;font-size:16px}
-    .web-hint{font-size:13px}
-    main{min-height:calc(100svh - 96px);padding-bottom:36px}
-    footer{flex-direction:column;align-items:flex-start;padding-bottom:12px}
+    /* phone: exactly one screen, no scrolling */
+    html,body{height:100%;overflow:hidden}
+    .page{height:100vh;height:100svh;min-height:0;overflow:hidden;padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+    main{min-height:0;padding-bottom:18px}
+    h1{font-size:clamp(34px,10.5vw,44px);letter-spacing:-1.2px}
+    .sub{margin-top:12px;font-size:15px}
+    .actions{flex-direction:column;gap:8px;margin-top:20px}
+    .btn{width:100%;justify-content:center;padding:15px 22px;font-size:16px}
+    .soon{padding:10px 14px;font-size:12.5px;white-space:nowrap}
+    .web-hint{font-size:13px;margin-top:12px}
+    footer{flex-direction:column;align-items:flex-start;gap:6px}
+    footer nav{gap:6px 18px}
+    .credit{font-size:11px}
+  }
+  @media (max-width:640px) and (max-height:680px){
+    .sub{display:none}
+    .eyebrow{margin-bottom:8px}
   }
   @media (prefers-reduced-motion:reduce){
-    .col{animation:none}
+    .strip{animation:none}
   }
 </style>
 </head>
@@ -224,25 +221,27 @@
   ];
 
   var wall = document.getElementById("wall");
-  var COLS = 9, PER_COL = 6;
+  var narrow = window.innerWidth < 700;
+  var STRIPS = narrow ? 7 : 8;
+  var TILES = narrow ? 14 : 22;
   var hues = [262, 232, 280, 215, 250, 300, 200, 270, 240];
 
-  function tileStyle(i, c){
+  function tileStyle(s, t){
     if (POSTERS.length){
-      var url = POSTERS[(i * 7 + c * 3) % POSTERS.length];
-      return "background-image:url('" + url + "')";
+      return "background-image:url('" + POSTERS[(s * 7 + t * 3) % POSTERS.length] + "')";
     }
-    var h = hues[(i + c * 2) % hues.length];
-    var h2 = (h + 40) % 360;
+    var h = hues[(s + t * 2) % hues.length], h2 = (h + 40) % 360;
     return "background-image:linear-gradient(160deg,hsl(" + h + ",65%,38%),hsl(" + h2 + ",70%,16%))";
   }
 
   var html = "";
-  for (var c = 0; c < COLS; c++){
-    html += '<div class="col" style="margin-top:' + ((c % 3) * -50) + 'px">';
-    for (var i = 0; i < PER_COL; i++){
-      var extra = POSTERS.length ? "" : '<span class="mark short"></span><span class="mark"></span>';
-      html += '<div class="tile" style="' + tileStyle(i, c) + '">' + extra + '</div>';
+  for (var s = 0; s < STRIPS; s++){
+    var ang = (s % 2 ? -1 : 1) * ((narrow ? 12 : 8) + (s % 3) * 2);
+    var st = "--y:" + (s * 13 - 5) + "vh;--ang:" + ang + "deg;--dur:" + (44 + (s * 7) % 14) +
+             "s;--amp:" + (60 + (s * 13) % 50) + "px;--delay:-" + ((s * 9) % 40) + "s";
+    html += '<div class="strip" style="' + st + '">';
+    for (var t = 0; t < TILES; t++){
+      html += '<div class="tile" style="' + tileStyle(s, t) + '"></div>';
     }
     html += "</div>";
   }

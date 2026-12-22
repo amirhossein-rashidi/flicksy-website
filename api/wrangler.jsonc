@@ -1,0 +1,16 @@
+{
+  "name": "flicksy-web-api",
+  "main": "src/index.js",
+  "compatibility_date": "2025-10-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "flicksy-web-test",
+      "database_id": "6a824cf8-50cb-4a94-b80a-6572f5a29bbb"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://flicksy.cv,https://www.flicksy.cv"
+  }
+}

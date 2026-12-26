@@ -147,7 +147,7 @@ function emailHtml(code) {
 }
 
 async function sendMail(env, to, code) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return { ok: false, reason: "not_configured" };
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -162,9 +162,20 @@ async function sendMail(env, to, code) {
           " minutes.\n\nIf you didn't request this email, just ignore it.\n\nFlicksy",
       }),
     });
-    return res.ok;
+    if (res.ok) return { ok: true };
+    // Resend says why it refused (for example "domain is not verified"); keep a short copy
+    let why = "";
+    try {
+      const j = await res.json();
+      why = String((j && (j.message || j.name)) || "").slice(0, 160);
+    } catch (e) {
+      // no readable reason
+    }
+    console.error("resend refused", res.status, why);
+    return { ok: false, reason: "resend_" + res.status + (why ? ": " + why : "") };
   } catch (e) {
-    return false;
+    console.error("resend unreachable", String(e));
+    return { ok: false, reason: "resend_unreachable" };
   }
 }
 
@@ -302,10 +313,12 @@ async function handleEmailCode(request, env) {
     .bind(email, await sha256(code + ":" + email), sqlNow(now + CODE_MINUTES * 60000), sqlNow(now), today, sendsToday)
     .run();
 
-  if (!(await sendMail(env, email, code))) {
+  const sent = await sendMail(env, email, code);
+  if (!sent.ok) {
     await env.DB.prepare("UPDATE email_quota SET sent = sent - 1 WHERE day = ?1 AND sent > 0").bind(today).run();
     await env.DB.prepare("DELETE FROM web_login_codes WHERE email = ?1").bind(email).run();
-    return reply(request, env, { error: "email_failed" }, 502);
+    // not 502/504: Cloudflare replaces those answers with its own error page and hides our message
+    return reply(request, env, { error: "email_failed", reason: sent.reason }, 424);
   }
   // The answer is the same whether or not the email already has an account.
   return reply(request, env, { ok: true, expires_in: CODE_MINUTES * 60, resend_in: RESEND_SECONDS });

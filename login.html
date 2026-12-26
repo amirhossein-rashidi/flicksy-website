@@ -148,6 +148,7 @@
   }
   .go:hover{box-shadow:0 14px 44px rgba(121,85,245,.65)}
   .go:active{transform:scale(.98)}
+  .go[disabled]{opacity:.6;cursor:wait;transform:none}
 
   .note{min-height:22px;margin-top:14px;font-size:14px;line-height:1.45;text-align:center;color:var(--muted)}
   .note.err{color:var(--danger)}
@@ -306,10 +307,9 @@
   wall.innerHTML = html;
 
   /* ------------------------------------------------------------
-     Sign in with an emailed code (2 steps).
-     Real sending and checking are not connected yet: for now the
-     page only shows the steps and friendly messages. Later this
-     part talks to our server.
+     Sign in with an emailed code (2 steps), connected to our server
+     (/api/auth/...). On success the page keeps the sign-in key in
+     this browser and opens the app.
   ------------------------------------------------------------ */
   var form = document.getElementById("form");
   var codeform = document.getElementById("codeform");
@@ -323,15 +323,44 @@
   var lead = document.getElementById("lead");
   var social = document.getElementById("social-block");
   var resend = document.getElementById("resend");
+  var langSel = document.getElementById("lang");
+  var goBtn1 = form.querySelector(".go");
+  var goBtn2 = codeform.querySelector(".go");
   var timer = null;
+  var sentTo = "";
+  var busy = false;
+
+  var TOKEN_KEY = "flicksy_token";
+  var USER_KEY = "flicksy_user";
 
   function say(el, text, cls){
     el.textContent = text;
     el.className = "note" + (cls ? " " + cls : "");
   }
 
-  function startCountdown(){
-    var left = 30;
+  function setBusy(on){
+    busy = on;
+    goBtn1.disabled = on;
+    goBtn2.disabled = on;
+  }
+
+  /* talk to the server; always gives back {status, data} and never throws */
+  function api(path, body){
+    return fetch(path, {
+      method: "POST",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify(body)
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(d){
+        return {status: r.status, data: d};
+      });
+    }).catch(function(){
+      return {status: 0, data: {error: "network"}};
+    });
+  }
+
+  function startCountdown(seconds){
+    var left = seconds || 60;
     clearInterval(timer);
     resend.disabled = true;
     resend.textContent = "Resend code in " + left + "s";
@@ -347,7 +376,8 @@
     }, 1000);
   }
 
-  function showStep2(addr){
+  function showStep2(addr, seconds){
+    sentTo = addr;
     form.hidden = true;
     social.hidden = true;
     codeform.hidden = false;
@@ -356,7 +386,7 @@
     say(note2, "");
     code.value = "";
     code.focus();
-    startCountdown();
+    startCountdown(seconds);
   }
 
   function showStep1(){
@@ -370,6 +400,41 @@
     email.focus();
   }
 
+  function sendProblem(d){
+    switch (d.error){
+      case "bad_email": return "Please enter a valid email address.";
+      case "daily_limit": return "Too many codes were sent to this email today. Please try again tomorrow.";
+      case "email_busy": return "We can't send emails right now. Please try again later.";
+      case "slow_down": return "Too many attempts. Please wait a few minutes and try again.";
+      case "email_failed": return "We couldn't send the email. Please try again in a moment.";
+      case "network": return "No connection. Please check your internet and try again.";
+      default: return "Something went wrong. Please try again.";
+    }
+  }
+
+  /* asks the server to email a code; step = 1 (first screen) or 2 (resend) */
+  function requestCode(addr, step){
+    var out = step === 1 ? note : note2;
+    if (busy) return;
+    setBusy(true);
+    say(out, "Sending the code…", "ok");
+    api("/api/auth/email-code", {email: addr, lang: langSel.value}).then(function(r){
+      setBusy(false);
+      var d = r.data || {};
+      if (r.status === 200 && d.ok){
+        if (step === 1) showStep2(addr, d.resend_in); else { say(note2, "A new code was sent.", "ok"); startCountdown(d.resend_in); }
+        return;
+      }
+      if (d.error === "wait"){
+        /* a code was sent a moment ago: go on to the code screen */
+        if (step === 1) showStep2(addr, d.retry_after); else { say(note2, ""); startCountdown(d.retry_after); }
+        return;
+      }
+      if (step === 1) field.classList.add("bad");
+      say(out, sendProblem(d), "err");
+    });
+  }
+
   form.addEventListener("submit", function(e){
     e.preventDefault();
     var v = email.value.trim();
@@ -380,7 +445,7 @@
       return;
     }
     field.classList.remove("bad");
-    showStep2(v);
+    requestCode(v, 1);
   });
   email.addEventListener("input", function(){
     field.classList.remove("bad");
@@ -396,18 +461,51 @@
 
   codeform.addEventListener("submit", function(e){
     e.preventDefault();
+    if (busy) return;
     if (code.value.length !== 6){
       codefield.classList.add("bad");
       say(note2, "Please enter the 6-digit code.", "err");
       code.focus();
       return;
     }
-    say(note2, "Email sign-in is coming very soon. Thanks for your patience!", "ok");
+    setBusy(true);
+    say(note2, "Checking the code…", "ok");
+    api("/api/auth/email-verify", {email: sentTo, code: code.value, lang: langSel.value}).then(function(r){
+      var d = r.data || {};
+      if (r.status === 200 && d.ok && d.token){
+        try {
+          localStorage.setItem(TOKEN_KEY, d.token);
+          localStorage.setItem(USER_KEY, JSON.stringify(d.user || {}));
+        } catch (err) {
+          setBusy(false);
+          say(note2, "Your browser blocked saving the sign-in. Please allow site data and try again.", "err");
+          return;
+        }
+        say(note2, "Signed in. Opening Flicksy…", "ok");
+        window.location.href = "app.html";
+        return;
+      }
+      setBusy(false);
+      codefield.classList.add("bad");
+      if (d.error === "wrong_code"){
+        say(note2, d.tries_left > 0 ? "That code is not right. Tries left: " + d.tries_left + "." : "That code is not right.", "err");
+        code.select();
+      } else if (d.error === "expired"){
+        say(note2, "This code has expired. Please ask for a new one.", "err");
+      } else if (d.error === "too_many"){
+        say(note2, "Too many wrong tries. Please ask for a new code.", "err");
+      } else if (d.error === "no_code"){
+        say(note2, "This code is no longer valid. Please ask for a new one.", "err");
+      } else if (d.error === "network"){
+        say(note2, "No connection. Please check your internet and try again.", "err");
+      } else {
+        say(note2, "Something went wrong. Please try again.", "err");
+      }
+    });
   });
 
   resend.addEventListener("click", function(){
-    say(note2, "Sending codes is coming very soon.", "ok");
-    startCountdown();
+    requestCode(sentTo, 2);
   });
   document.getElementById("change").addEventListener("click", showStep1);
 
@@ -416,6 +514,19 @@
       say(note, "Sign in with " + b.getAttribute("data-provider") + " is coming soon.", "ok");
     });
   });
+
+  /* already signed in on this browser? check the key and go straight to the app */
+  (function(){
+    var t = null;
+    try { t = localStorage.getItem(TOKEN_KEY); } catch (err) {}
+    if (!t) return;
+    fetch("/api/me", {headers: {authorization: "Bearer " + t}}).then(function(r){
+      if (r.status === 200){ window.location.replace("app.html"); }
+      else if (r.status === 401){
+        try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); } catch (err) {}
+      }
+    }).catch(function(){});
+  })();
 </script>
 </body>
 </html>

@@ -349,6 +349,26 @@ async function handleEmailVerify(request, env) {
   return reply(request, env, { ok: true, token: token, is_new: isNew, user: publicUser(user) });
 }
 
+// A checkup page: says only yes/no for each part of the setup (never any secret value).
+async function handleHealth(request, env) {
+  const out = { db_bound: !!(env.DB && env.DB.prepare), users_table: false, web_tables: false, email_quota_table: false, resend_key_set: !!env.RESEND_API_KEY, email_from_set: !!env.EMAIL_FROM };
+  if (out.db_bound) {
+    const check = async (sql) => {
+      try {
+        await env.DB.prepare(sql).first();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    };
+    out.users_table = await check("SELECT id FROM users LIMIT 1");
+    out.email_quota_table = await check("SELECT day FROM email_quota LIMIT 1");
+    out.web_tables = (await check("SELECT email FROM web_login_codes LIMIT 1")) && (await check("SELECT token_hash FROM web_sessions LIMIT 1"));
+  }
+  out.ok = out.db_bound && out.users_table && out.web_tables && out.email_quota_table && out.resend_key_set && out.email_from_set;
+  return reply(request, env, out);
+}
+
 async function handleMe(request, env) {
   const s = await sessionUser(request, env);
   if (!s) return reply(request, env, { error: "unauthorized" }, 401);
@@ -378,6 +398,7 @@ const worker = {
       if (url.pathname === "/api/auth/email-verify" && request.method === "POST") return await handleEmailVerify(request, env);
       if (url.pathname === "/api/auth/logout" && request.method === "POST") return await handleLogout(request, env);
       if (url.pathname === "/api/me" && request.method === "GET") return await handleMe(request, env);
+      if (url.pathname === "/api/health" && request.method === "GET") return await handleHealth(request, env);
       return reply(request, env, { error: "not_found" }, 404);
     } catch (e) {
       return reply(request, env, { error: "server_error" }, 500);

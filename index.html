@@ -246,6 +246,30 @@
     html += "</div>";
   }
   wall.innerHTML = html;
+
+  /* ------------------------------------------------------------
+     Real posters: ask our server for popular posters and lay them
+     on top of the colour cards. If anything fails, or while a poster
+     is still loading, the colour cards simply stay visible.
+  ------------------------------------------------------------ */
+  function paintPosters(list){
+    var size = narrow ? "w185" : "w342";
+    for (var s = 0; s < STRIPS; s++){
+      var strip = wall.children[s];
+      if (!strip) continue;
+      for (var t = 0; t < TILES; t++){
+        var tile = strip.children[t];
+        if (!tile) continue;
+        var path = list[(s * 7 + t * 3) % list.length];
+        tile.style.backgroundImage = "url('https://image.tmdb.org/t/p/" + size + path + "'), " + tile.style.backgroundImage;
+      }
+    }
+  }
+  if (!POSTERS.length){
+    fetch("/api/posters").then(function(r){ return r.json(); }).then(function(d){
+      if (d && d.posters && d.posters.length >= 12) paintPosters(d.posters);
+    }).catch(function(){});
+  }
 </script>
 </body>
 </html>

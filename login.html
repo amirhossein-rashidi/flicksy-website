@@ -162,6 +162,7 @@
   [hidden]{display:none!important}
   .legal{margin-top:12px;text-align:center;font-size:13px;color:var(--muted);line-height:1.5}
   .legal a{color:var(--text);text-underline-offset:3px}
+  .credit{margin-top:14px;text-align:center;font-size:11px;line-height:1.4;color:var(--muted);opacity:.7}
   .back{display:block;margin-top:18px;text-align:center;font-size:14px;color:var(--muted);text-decoration:none}
   .back:hover{color:var(--text)}
 
@@ -265,6 +266,7 @@
       </section>
 
       <a class="back" href="index.html">← Back to home</a>
+      <div class="credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</div>
     </div>
   </main>
 </div>
@@ -305,6 +307,30 @@
     html += "</div>";
   }
   wall.innerHTML = html;
+
+  /* ------------------------------------------------------------
+     Real posters: ask our server for popular posters and lay them
+     on top of the colour cards. If anything fails, or while a poster
+     is still loading, the colour cards simply stay visible.
+  ------------------------------------------------------------ */
+  function paintPosters(list){
+    var size = narrow ? "w185" : "w342";
+    for (var s = 0; s < STRIPS; s++){
+      var strip = wall.children[s];
+      if (!strip) continue;
+      for (var t = 0; t < TILES; t++){
+        var tile = strip.children[t];
+        if (!tile) continue;
+        var path = list[(s * 7 + t * 3) % list.length];
+        tile.style.backgroundImage = "url('https://image.tmdb.org/t/p/" + size + path + "'), " + tile.style.backgroundImage;
+      }
+    }
+  }
+  if (!POSTERS.length){
+    fetch("/api/posters").then(function(r){ return r.json(); }).then(function(d){
+      if (d && d.posters && d.posters.length >= 12) paintPosters(d.posters);
+    }).catch(function(){});
+  }
 
   /* ------------------------------------------------------------
      Sign in with an emailed code (2 steps), connected to our server

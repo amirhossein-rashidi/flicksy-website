@@ -780,7 +780,7 @@
 </script>
 </head>
 <body>
-<div class="fx-note" id="fxNote">Preview: your account is real; trending and search are live; library, lists and stats are still sample content.</div>
+<div class="fx-note" id="fxNote">Preview: your account is real; your library, trending and search are live; lists and stats are still sample content.</div>
 <div class="shell">
 
   <!-- ================= sidebar ================= -->
@@ -1663,7 +1663,9 @@
 
   /* ---- library ---- */
   function libList() {
-    var list = byType(state.libType === "tv" ? "tv" : "movie");
+    var want = { Watchlist: "want", Watching: "watching", Watched: "watched" }[state.lib];
+    var list = Object.keys(MINE).filter(function (k) { return !want || MINE[k].status === want; })
+      .map(byId).filter(function (t) { return t && t.type === (state.libType === "tv" ? "tv" : "movie"); });
     var q = ($('#libQ') && $('#libQ').value || "").trim().toLowerCase();
     if (q.length > 0) list = list.filter(function (t) { return t.title.toLowerCase().indexOf(q) > -1; });
     return list;
@@ -1918,7 +1920,7 @@
     }).slice(0, 6);
     var inWl = WATCHLIST.indexOf(t.id) > -1;
     var watched = WATCHED.indexOf(t.id) > -1;
-    var myRate = state.myRating[t.id] || RATINGS[t.id] || 0;
+    var myRate = RATINGS[t.id] || 0;
     var prog = PROGRESS[t.id] || 0;
 
     var castHtml = t.cast.filter(function (c) { return c[2]; }).map(function (c) {
@@ -2121,28 +2123,82 @@
   }
 
 
-  /* ---- watchlist / watched / rating ---- */
+  /* ---- watchlist / watched / rating: saved on the server ---- */
+  var MINE = {}, libReady = false, saving = {};
+  var LABEL = { want: "Want to watch", watching: "Watching", watched: "Watched" };
+  function syncMine() {
+    WATCHLIST.length = WATCHING.length = WATCHED.length = 0;
+    RATINGS = {};
+    Object.keys(MINE).forEach(function (k) {
+      var m = MINE[k], id = +k;
+      if (m.status === "want") WATCHLIST.push(id);
+      if (m.status === "watching") WATCHING.push(id);
+      if (m.status === "watched") WATCHED.push(id);
+      if (m.rating) RATINGS[id] = m.rating;
+    });
+  }
+  function redraw() {
+    syncMine();
+    renderContinue(); renderHero(); startHero(); bindPosters($('#hero'));
+    if ($('#view-detail').classList.contains("on")) { renderDetail(state.detail); bindPosters($('#view-detail')); }
+    if ($('#view-library').classList.contains("on")) renderLibrary();
+  }
+  function renderContinue() {
+    var box = $('#rowContinue');
+    box.parentNode.style.display = WATCHING.length ? "" : "none";
+    $('#cwHint').textContent = WATCHING.length + " in progress";
+    box.innerHTML = WATCHING.map(function (id) { return card(byId(id)); }).join("");
+  }
+  function api(method, query, body) {
+    var headers = { authorization: "Bearer " + window.FX.token };
+    if (body) headers["content-type"] = "application/json";
+    return fetch("/api/library" + query, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function loadLibrary() {
+    api("GET", "").then(function (d) {
+      MINE = {};
+      d.items.forEach(function (r) { MINE[addLive(r).id] = { status: r.status, rating: r.my_rating }; });
+      libReady = true;
+      redraw();
+    }).catch(function () { toast("Could not load your library"); });
+  }
+  /* status === null removes the title from the library */
+  function change(id, status, rating, message) {
+    var t = byId(id);
+    if (!libReady) { toast("Your library is still loading"); return; }
+    if (!t || saving[id]) return;
+    saving[id] = true;
+    var tmdb = t.tmdb || t.id;
+    var request = status === null
+      ? api("DELETE", "?tmdb_id=" + tmdb + "&media_type=" + t.type)
+      : api("POST", "", { tmdb_id: tmdb, media_type: t.type, status: status, rating: rating });
+    request.then(function (d) {
+      if (status === null) delete MINE[t.id];
+      else MINE[t.id] = { status: d.status, rating: d.my_rating };
+      saving[id] = false;
+      redraw();
+      toast(message);
+    }).catch(function () { saving[id] = false; toast("Not saved. Please try again."); });
+  }
+  function setStatus(id, status) {
+    var m = MINE[id];
+    if (m && m.status === status) return;
+    if (m && m.rating && status !== "watched" && !window.confirm("This also removes your rating. Continue?")) return;
+    change(id, status, undefined, "Moved to " + LABEL[status]);
+  }
   function toggleWatchlist(id) {
-    var i = WATCHLIST.indexOf(id);
-    if (i > -1) { WATCHLIST.splice(i, 1); toast("Removed from watchlist"); }
-    else { WATCHLIST.push(id); toast("Added to watchlist"); }
-    renderHero(); startHero();
-    if (state.view === "detail") renderDetail(id);
-    if (state.view === "library") renderLibrary();
+    var m = MINE[id];
+    if (!m) change(id, "want", undefined, "Added to watchlist");
+    else if (m.status === "want") change(id, null, undefined, "Removed from watchlist");
+    else toast("Already in your library");
   }
   function toggleWatched(id) {
-    var i = WATCHED.indexOf(id);
-    if (i > -1) { WATCHED.splice(i, 1); toast("Removed from watched"); }
-    else { WATCHED.push(id); toast("Marked as watched"); }
-    if (state.view === "detail") renderDetail(id);
-    if (state.view === "library") renderLibrary();
+    var m = MINE[id];
+    if (!m || m.status !== "watched") change(id, "watched", undefined, "Marked as watched");
+    else if (window.confirm("Remove this title and its rating from your library?")) change(id, null, undefined, "Removed from your library");
   }
-  function setRating(id, n) {
-    state.myRating[id] = n;
-    RATINGS[id] = n;
-    toast("Rated " + n + "/10");
-    renderDetail(id);
-  }
+  function setRating(id, n) { change(id, "watched", n, "Rated " + n + "/10"); }
 
   /* ---- events ---- */
   document.addEventListener("click", function (e) {
@@ -2156,24 +2212,13 @@
       setRating(+wrap.getAttribute("data-stars"), +el.getAttribute("data-star"));
       return;
     }
-    if ((el = e.target.closest("[data-rate]"))) {
-      var id = +el.getAttribute("data-rate");
-      setRating(id, 8);
-      return;
-    }
+    if (e.target.closest("[data-rate]")) { var stars = $('[data-stars]'); if (stars) stars.scrollIntoView({ behavior: "smooth", block: "center" }); toast("Tap a star to rate"); return; }
     if ((el = e.target.closest("[data-open]"))) { e.preventDefault(); openDetail(+el.getAttribute("data-open")); return; }
     if (e.target.closest("[data-back]")) { go(state.view === "detail" ? "home" : state.view); return; }
     if ((el = e.target.closest("[data-lib]"))) { state.lib = el.getAttribute("data-lib"); renderLibrary(); return; }
     if ((el = e.target.closest("[data-status]"))) {
       var b = e.target.closest("button");
-      if (!b) return;
-      var sid = +el.getAttribute("data-status");
-      $$("button", el).forEach(function (x) { x.classList.toggle("on", x === b); });
-      var txt = b.textContent;
-      if (txt === "Want to watch" && WATCHLIST.indexOf(sid) === -1) WATCHLIST.push(sid);
-      if (txt === "Watching" && WATCHING.indexOf(sid) === -1) WATCHING.push(sid);
-      if (txt === "Watched" && WATCHED.indexOf(sid) === -1) WATCHED.push(sid);
-      toast("Moved to " + txt);
+      if (b) setStatus(+el.getAttribute("data-status"), b.textContent === "Watching" ? "watching" : (b.textContent === "Watched" ? "watched" : "want"));
       return;
     }
     if ((el = e.target.closest("[data-toast]"))) { toast(el.getAttribute("data-toast")); return; }
@@ -2217,7 +2262,7 @@
     var key = r.id, have = byId(key);
     if (have && have.type !== r.type) { key = r.id + 1000000000; have = byId(key); }   /* a movie and a series can share a number */
     if (have) return have;
-    var t = { id: key, live: true, type: r.type, title: r.title, year: r.year, rating: r.rating, poster: r.poster,
+    var t = { id: key, tmdb: r.id, live: true, type: r.type, title: r.title, year: r.year, rating: r.rating, poster: r.poster,
       backdrop: r.backdrop || r.poster, genres: r.genres, syn: r.overview || "No description yet.", tag: "", cert: "", director: [], cast: [], mins: 0, seasons: 0 };
     T.push(t);
     return t;
@@ -2270,8 +2315,12 @@
   $('#menu').innerHTML = PILL + NAV.map(navBtn).join("");
   $('#menuLow').innerHTML = PILL + NAV_LOW.map(navBtn).join("");
   renderHero();
+  PROGRESS = {}; syncMine();   /* no sample library any more */
   renderHome();
+  renderContinue();
+  $('#rowEpisodes').parentNode.style.display = "none";   /* episode tracking is not built yet */
   loadTrending();
+  loadLibrary();
   renderDiscover();
   renderLibrary();
   renderFeed();

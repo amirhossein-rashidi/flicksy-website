@@ -7,8 +7,9 @@ const TMDB_BASE = "https://api.themoviedb.org/3";
 const WANTED = 48;
 const CACHE_SECONDS = 12 * 3600;
 
-function answer(list, seconds) {
-  return new Response(JSON.stringify({ posters: list }), {
+// "reason" is only filled when the list is empty, to show what went wrong (never the token itself).
+function answer(list, seconds, reason) {
+  return new Response(JSON.stringify(reason ? { posters: list, reason: reason } : { posters: list }), {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "public, max-age=" + seconds,
@@ -17,15 +18,19 @@ function answer(list, seconds) {
   });
 }
 
-async function fetchList(env, path) {
+async function fetchList(token, path, problems) {
   try {
     const res = await fetch(TMDB_BASE + path, {
-      headers: { Authorization: "Bearer " + env.TMDB_TOKEN, Accept: "application/json" },
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      problems.push("tmdb_" + res.status);
+      return [];
+    }
     const data = await res.json();
     return Array.isArray(data.results) ? data.results : [];
   } catch (e) {
+    problems.push("tmdb_unreachable");
     return [];
   }
 }
@@ -33,7 +38,11 @@ async function fetchList(env, path) {
 export async function onRequestGet(context) {
   const request = context.request;
   const env = context.env;
-  if (!env.TMDB_TOKEN) return answer([], 60);
+  // a space or new line copied along with the token would break it, so trim
+  const token = String(env.TMDB_TOKEN || "").trim();
+  if (!token) return answer([], 0, "token_not_set");
+  // the short "API Key" (32 characters) does not work here; the long "Read Access Token" is needed
+  if (/^[0-9a-f]{32}$/i.test(token)) return answer([], 0, "short_api_key_used");
 
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const key = new Request(new URL("/api/posters", request.url).toString());
@@ -42,11 +51,12 @@ export async function onRequestGet(context) {
     if (hit) return hit;
   }
 
+  const problems = [];
   const lists = await Promise.all([
-    fetchList(env, "/trending/all/week?language=en-US"),
-    fetchList(env, "/movie/popular?language=en-US&page=1"),
-    fetchList(env, "/tv/popular?language=en-US&page=1"),
-    fetchList(env, "/trending/all/week?language=en-US&page=2"),
+    fetchList(token, "/trending/all/week?language=en-US", problems),
+    fetchList(token, "/movie/popular?language=en-US&page=1", problems),
+    fetchList(token, "/tv/popular?language=en-US&page=1", problems),
+    fetchList(token, "/trending/all/week?language=en-US&page=2", problems),
   ]);
 
   // mix the lists one by one so movies and series alternate, keep each poster once
@@ -66,7 +76,7 @@ export async function onRequestGet(context) {
   }
 
   const ok = out.length >= 12;
-  const res = answer(out, ok ? CACHE_SECONDS : 60);
+  const res = answer(out, ok ? CACHE_SECONDS : 0, ok ? "" : problems[0] || "too_few_posters");
   if (ok && cache && context.waitUntil) context.waitUntil(cache.put(key, res.clone()));
   return res;
 }

@@ -1,5 +1,6 @@
 // GET /api/browse          -> this week's trending movies and series
 // GET /api/browse?q=words  -> search movies and series
+// GET /api/browse?type=movie|tv&id=123 -> one title: description (English), runtime, seasons, cast
 // Signed-in people only. The TMDB token stays on the server.
 
 const TMDB = "https://api.themoviedb.org/3";
@@ -48,13 +49,47 @@ function clean(r) {
   };
 }
 
+async function detail(type, id, token) {
+  const res = await fetch(TMDB + "/" + type + "/" + id + "?language=en-US&append_to_response=credits", {
+    headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+    cf: { cacheTtl: 3600, cacheEverything: true },
+  });
+  if (!res.ok) return reply({ error: "tmdb_" + res.status }, 424);
+  const d = await res.json();
+  const credits = d.credits || {};
+  const makers =
+    type === "tv"
+      ? (d.created_by || []).map((p) => p.name)
+      : (credits.crew || []).filter((p) => p.job === "Director").map((p) => p.name);
+  return reply({
+    overview: d.overview || "",
+    tagline: d.tagline || "",
+    runtime: d.runtime || 0,
+    seasons: d.number_of_seasons || 0,
+    director: makers.slice(0, 3),
+    genres: (d.genres || []).map((g) => g.name).slice(0, 3),
+    cast: (credits.cast || []).slice(0, 20).map((c) => ({
+      id: c.id,
+      name: c.name || "",
+      character: c.character || "",
+      photo: c.profile_path ? "https://image.tmdb.org/t/p/w185" + c.profile_path : null,
+    })),
+  });
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   try {
     if (!(await signedIn(request, env))) return reply({ error: "unauthorized" }, 401);
     const token = String(env.TMDB_TOKEN || "").trim();
     if (!token) return reply({ error: "no_tmdb" }, 424);
-    const q = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 80);
+    const params = new URL(request.url).searchParams;
+    const type = params.get("type"), id = Number(params.get("id"));
+    if (type || params.get("id")) {
+      if ((type !== "movie" && type !== "tv") || !Number.isInteger(id) || id <= 0) return reply({ error: "bad_title" }, 400);
+      return await detail(type, id, token);
+    }
+    const q = (params.get("q") || "").trim().slice(0, 80);
     const path = q
       ? "/search/multi?include_adult=false&language=en-US&query=" + encodeURIComponent(q)
       : "/trending/all/week?language=en-US";

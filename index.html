@@ -170,6 +170,10 @@
     .strip{animation:none}
   }
 </style>
+<script>
+  /* already signed in on this browser? open the app right away (the app checks the key itself) */
+  try { if (localStorage.getItem("flicksy_token")) window.location.replace("app.html"); } catch (e) {}
+</script>
 </head>
 <body>
 

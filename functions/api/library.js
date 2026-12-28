@@ -16,6 +16,62 @@ function reply(data, status = 200) {
   });
 }
 
+const MOODS = ["😍", "😂", "😢", "😱", "🤯", "😴", "😡", "🤔"];
+
+// The three checks below are the Mini App's: undefined = keep, null = clear, false = invalid.
+function parseMood(value) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (!Array.isArray(value) || value.length > 3) return false;
+  const out = [];
+  for (const m of value) {
+    if (!MOODS.includes(m)) return false;
+    if (!out.includes(m)) out.push(m);
+  }
+  return out.length ? out : null;
+}
+
+function parseActor(value) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return false;
+  if (!Number.isInteger(value.id) || value.id <= 0) return false;
+  if (typeof value.name !== "string" || !value.name.trim() || value.name.length > 100) return false;
+  let photo = null;
+  if (value.photo !== undefined && value.photo !== null) {
+    if (typeof value.photo !== "string" || value.photo.length > 200) return false;
+    if (!value.photo.startsWith("https://image.tmdb.org/")) return false;
+    photo = value.photo;
+  }
+  return { id: value.id, name: value.name.trim(), photo: photo };
+}
+
+function validWatchDate(v) {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(v + "T12:00:00Z");
+  if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return false;
+  if (v < "1900-01-01") return false;
+  return v <= new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+}
+
+// Movie watch history, as in the Mini App: first time one row, "watched again" one more, a date alone corrects the last one.
+async function recordWatch(env, user, titleId, wasWatched, watchedOn, rewatch) {
+  const day = watchedOn || new Date().toISOString().slice(0, 10);
+  const cnt = await env.DB.prepare("SELECT COUNT(*) AS n FROM watch_log WHERE user_id = ?1 AND title_id = ?2").bind(user.id, titleId).first();
+  if (wasWatched && rewatch) {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO watch_log (user_id, title_id, watched_on, is_rewatch) VALUES (?1, ?2, ?3, 1)").bind(user.id, titleId, day),
+      env.DB.prepare("INSERT INTO activities (actor_id, type, title_id, value, visibility) VALUES (?1, 'status', ?2, 'rewatched', ?3)")
+        .bind(user.id, titleId, user.is_private ? "followers" : "public"),
+    ]);
+  } else if (!cnt || !cnt.n) {
+    await env.DB.prepare("INSERT INTO watch_log (user_id, title_id, watched_on, is_rewatch) VALUES (?1, ?2, ?3, 0)").bind(user.id, titleId, day).run();
+  } else if (watchedOn) {
+    await env.DB.prepare("UPDATE watch_log SET watched_on = ?3 WHERE id = (SELECT MAX(id) FROM watch_log WHERE user_id = ?1 AND title_id = ?2)")
+      .bind(user.id, titleId, watchedOn).run();
+  }
+}
+
 async function currentUser(request, env) {
   const h = request.headers.get("Authorization") || "";
   if (!h.startsWith("Bearer fw_") || h.length > 110) return null;
@@ -104,8 +160,10 @@ function genreList(text) {
 
 async function list(env, user) {
   const rows = await env.DB.prepare(
-    "SELECT t.tmdb_id, t.media_type, t.title, t.year, t.tmdb_rating, t.poster_path, t.backdrop_path, t.genres, t.overview, " +
-      "ut.status, ut.rating FROM user_titles ut JOIN titles t ON t.id = ut.title_id " +
+    "SELECT t.tmdb_id, t.media_type, t.title, t.year, t.tmdb_rating, t.poster_path, t.backdrop_path, t.genres, " +
+      "ut.status, ut.rating, ut.mood, ut.fav_actor_id, ut.fav_actor_name, ut.fav_actor_photo, " +
+      "(SELECT COUNT(*) FROM watch_log w WHERE w.user_id = ut.user_id AND w.title_id = ut.title_id) AS watch_count, " +
+      "(SELECT MAX(w.watched_on) FROM watch_log w WHERE w.user_id = ut.user_id AND w.title_id = ut.title_id) AS last_watched_on FROM user_titles ut JOIN titles t ON t.id = ut.title_id " +
       "WHERE ut.user_id = ?1 ORDER BY ut.updated_at DESC, ut.id DESC LIMIT 500"
   ).bind(user.id).all();
   return reply({
@@ -118,9 +176,12 @@ async function list(env, user) {
       poster: (r.poster_path || "").slice(1),
       backdrop: (r.backdrop_path || "").slice(1),
       genres: genreList(r.genres),
-      overview: r.overview || "",
       status: r.status,
       my_rating: r.rating,
+      mood: r.mood ? r.mood.split(",") : [],
+      fav_actor: r.fav_actor_id ? { id: r.fav_actor_id, name: r.fav_actor_name, photo: r.fav_actor_photo } : null,
+      watch_count: r.watch_count || 0,
+      last_watched_on: r.last_watched_on || null,
     })),
   });
 }
@@ -141,6 +202,17 @@ async function save(request, env, user) {
     return reply({ error: "bad_rating" }, 400);
   }
 
+  let watchedOn = null;
+  if (body.watched_on) {
+    if (!validWatchDate(body.watched_on)) return reply({ error: "bad_date" }, 400);
+    watchedOn = body.watched_on;
+  }
+  const rewatch = body.rewatch === true;
+  const moodIn = parseMood(body.mood);
+  if (moodIn === false) return reply({ error: "bad_mood" }, 400);
+  const actorIn = parseActor(body.actor);
+  if (actorIn === false) return reply({ error: "bad_actor" }, 400);
+
   let titleId;
   try {
     titleId = await ensureTitle(env, ref.id, ref.type);
@@ -149,31 +221,37 @@ async function save(request, env, user) {
   }
   if (!titleId) return reply({ error: "title_not_found" }, 404);
 
-  const existing = await env.DB.prepare("SELECT status, rating FROM user_titles WHERE user_id = ?1 AND title_id = ?2")
-    .bind(user.id, titleId).first();
+  const existing = await env.DB.prepare(
+    "SELECT status, rating, mood, fav_actor_id, fav_actor_name, fav_actor_photo FROM user_titles WHERE user_id = ?1 AND title_id = ?2"
+  ).bind(user.id, titleId).first();
 
   // As in the Mini App: a rating only exists for watched titles. Not sending one keeps the saved one.
   let rating = null;
-  if (status === "watched") rating = sent === undefined ? (existing ? existing.rating : null) : sent;
+  let mood = null, actor = null;
+  if (status === "watched") {
+    rating = sent === undefined ? (existing ? existing.rating : null) : sent;
+    if (moodIn === undefined) mood = (existing && existing.mood) || null;
+    else mood = moodIn ? moodIn.join(",") : null;
+    if (actorIn === undefined) {
+      if (existing && existing.fav_actor_id) actor = { id: existing.fav_actor_id, name: existing.fav_actor_name, photo: existing.fav_actor_photo };
+    } else actor = actorIn;
+  }
 
   const statements = [
     env.DB.prepare(
-      "INSERT INTO user_titles (user_id, title_id, status, rating, started_at, finished_at) " +
-        "VALUES (?1, ?2, ?3, ?4, " +
+      "INSERT INTO user_titles (user_id, title_id, status, rating, mood, fav_actor_id, fav_actor_name, fav_actor_photo, started_at, finished_at) " +
+        "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, " +
         "CASE WHEN ?3 = 'watching' THEN datetime('now') ELSE NULL END, " +
         "CASE WHEN ?3 = 'watched' THEN datetime('now') ELSE NULL END) " +
         "ON CONFLICT(user_id, title_id) DO UPDATE SET " +
-        "status = excluded.status, rating = excluded.rating, " +
-        "mood = CASE WHEN excluded.status = 'watched' THEN user_titles.mood ELSE NULL END, " +
-        "fav_actor_id = CASE WHEN excluded.status = 'watched' THEN user_titles.fav_actor_id ELSE NULL END, " +
-        "fav_actor_name = CASE WHEN excluded.status = 'watched' THEN user_titles.fav_actor_name ELSE NULL END, " +
-        "fav_actor_photo = CASE WHEN excluded.status = 'watched' THEN user_titles.fav_actor_photo ELSE NULL END, " +
+        "status = excluded.status, rating = excluded.rating, mood = excluded.mood, " +
+        "fav_actor_id = excluded.fav_actor_id, fav_actor_name = excluded.fav_actor_name, fav_actor_photo = excluded.fav_actor_photo, " +
         "started_at = CASE WHEN excluded.status = 'watching' AND user_titles.started_at IS NULL " +
         "THEN datetime('now') ELSE user_titles.started_at END, " +
         "finished_at = CASE WHEN excluded.status = 'watched' AND user_titles.finished_at IS NULL " +
         "THEN datetime('now') ELSE user_titles.finished_at END, " +
         "updated_at = datetime('now')"
-    ).bind(user.id, titleId, status, rating),
+    ).bind(user.id, titleId, status, rating, mood, actor ? actor.id : null, actor ? actor.name : null, actor ? actor.photo : null),
   ];
 
   const visibility = user.is_private ? "followers" : "public";
@@ -186,16 +264,22 @@ async function save(request, env, user) {
   }
   await env.DB.batch(statements);
 
-  // watch history for movies: one row the first time
   if (status === "watched" && ref.type === "movie") {
     try {
-      await env.DB.prepare(
-        "INSERT INTO watch_log (user_id, title_id, watched_on, is_rewatch) SELECT ?1, ?2, date('now'), 0 " +
-          "WHERE NOT EXISTS (SELECT 1 FROM watch_log WHERE user_id = ?1 AND title_id = ?2)"
-      ).bind(user.id, titleId).run();
+      await recordWatch(env, user, titleId, !!(existing && existing.status === "watched"), watchedOn, rewatch);
     } catch (e) {}
   }
-  return reply({ ok: true, status: status, my_rating: rating });
+  const log = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(watched_on) AS last FROM watch_log WHERE user_id = ?1 AND title_id = ?2")
+    .bind(user.id, titleId).first();
+  return reply({
+    ok: true,
+    status: status,
+    my_rating: rating,
+    mood: mood ? mood.split(",") : [],
+    fav_actor: actor,
+    watch_count: (log && log.n) || 0,
+    last_watched_on: (log && log.last) || null,
+  });
 }
 
 async function remove(url, env, user) {

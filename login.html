@@ -185,6 +185,10 @@
   }
   @media (prefers-reduced-motion:reduce){.strip{animation:none}}
 </style>
+<script>
+  /* already signed in on this browser? open the app right away (the app checks the key itself) */
+  try { if (localStorage.getItem("flicksy_token")) window.location.replace("app.html"); } catch (e) {}
+</script>
 </head>
 <body>
 <div class="split">
@@ -540,19 +544,6 @@
       say(note, "Sign in with " + b.getAttribute("data-provider") + " is coming soon.", "ok");
     });
   });
-
-  /* already signed in on this browser? check the key and go straight to the app */
-  (function(){
-    var t = null;
-    try { t = localStorage.getItem(TOKEN_KEY); } catch (err) {}
-    if (!t) return;
-    fetch("/api/me", {headers: {authorization: "Bearer " + t}}).then(function(r){
-      if (r.status === 200){ window.location.replace("app.html"); }
-      else if (r.status === 401){
-        try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); } catch (err) {}
-      }
-    }).catch(function(){});
-  })();
 </script>
 </body>
 </html>

@@ -737,6 +737,28 @@
     .js .poster-wrap img{opacity:1}
     .poster-wrap img,.hero-slide img{transform:none}
   }
+  /* title page: watched button, menu, five stars, feelings, characters */
+  .fx-done{background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.5);color:#34d399}
+  .fx-menu{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;font-size:13px}
+  .fx-menu button,.fx-menu input{font:inherit;color:var(--text);background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 14px;color-scheme:dark}
+  .fx-menu button{cursor:pointer}
+  .fx-menu .red{color:#ff6b6b}
+  .fx-stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:520px;direction:ltr}
+  .fx-moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:520px}
+  .fx-stars button,.fx-moods button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:16px;background:var(--glass);border:1px solid transparent;color:var(--dim);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+  .fx-stars button{height:78px}
+  .fx-moods button{height:92px}
+  .fx-stars svg{width:22px;height:22px;fill:currentColor}
+  .fx-stars .lit svg{color:#fbbf24}
+  .fx-stars .on{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.5);color:#f6dd98}
+  .fx-moods i{font-style:normal;font-size:30px;line-height:1}
+  .fx-moods .on{background:rgba(139,92,246,.2);border-color:rgba(168,85,247,.65);color:#e4d8ff}
+  .fx-chars button{flex:none;width:96px;height:138px;position:relative;overflow:hidden;border-radius:16px;border:2px solid transparent;padding:0;background:#15152f;cursor:pointer;color:#fff;font:inherit}
+  .fx-chars img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .fx-chars span{position:absolute;left:0;right:0;bottom:0;padding:22px 7px 8px;text-align:left;background:linear-gradient(0deg,rgba(0,0,0,.88),transparent)}
+  .fx-chars b{display:block;font-size:11.5px;line-height:1.25}
+  .fx-chars small{display:block;font-size:9.5px;color:#d0d0e6;margin-top:3px}
+  .fx-chars .on{border-color:#34d399}
 </style>
 <style>html.fx-wait body{visibility:hidden}.fx-note{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:50;max-width:calc(100vw - 32px);background:rgba(20,16,48,.92);border:1px solid rgba(121,85,245,.45);color:#cfc8f5;font-size:12px;text-align:center;padding:6px 14px;border-radius:999px;line-height:1.4;pointer-events:none;backdrop-filter:blur(6px)}</style>
 <script>
@@ -2001,9 +2023,10 @@
     if (t.live) {
       $$('#view-detail .mchip').forEach(function (c) { var x = c.textContent.trim(); if (!x || x === "0m" || x === "0 seasons") c.remove(); });
       $$('#view-detail .facts > div').forEach(function (d) { var x = $('dd', d).textContent.trim(); if (!x || x === "0m" || x === "0 seasons") d.remove(); });
-      var cast = $('#view-detail .cast'); if (cast) cast.parentNode.remove();
+      var cast = $('#view-detail .cast'); if (cast && !cast.children.length) cast.parentNode.remove();
       $$('#view-detail .block').forEach(function (b) { var r = $('.row', b); if (r && !r.children.length) b.remove(); });
     }
+    tuneDetail(t);
   }
 
   /* ---- polish: motion helpers ---- */
@@ -2126,6 +2149,9 @@
   /* ---- watchlist / watched / rating: saved on the server ---- */
   var MINE = {}, libReady = false, saving = {};
   var LABEL = { want: "Want to watch", watching: "Watching", watched: "Watched" };
+  function entry(d) {
+    return { status: d.status, rating: d.my_rating, mood: d.mood || [], actor: d.fav_actor || null, count: d.watch_count || 0, date: d.last_watched_on || null };
+  }
   function syncMine() {
     WATCHLIST.length = WATCHING.length = WATCHED.length = 0;
     RATINGS = {};
@@ -2140,7 +2166,11 @@
   function redraw() {
     syncMine();
     renderContinue(); renderHero(); startHero(); bindPosters($('#hero'));
-    if ($('#view-detail').classList.contains("on")) { renderDetail(state.detail); bindPosters($('#view-detail')); }
+    if ($('#view-detail').classList.contains("on")) {
+      var row = $('#view-detail .fx-chars'), x = row ? row.scrollLeft : 0;
+      renderDetail(state.detail); bindPosters($('#view-detail'));
+      if ((row = $('#view-detail .fx-chars'))) row.scrollLeft = x;
+    }
     if ($('#view-library').classList.contains("on")) renderLibrary();
   }
   function renderContinue() {
@@ -2158,13 +2188,13 @@
   function loadLibrary() {
     api("GET", "").then(function (d) {
       MINE = {};
-      d.items.forEach(function (r) { MINE[addLive(r).id] = { status: r.status, rating: r.my_rating }; });
+      d.items.forEach(function (r) { MINE[addLive(r).id] = entry(r); });
       libReady = true;
       redraw();
     }).catch(function () { toast("Could not load your library"); });
   }
   /* status === null removes the title from the library */
-  function change(id, status, rating, message) {
+  function change(id, status, rating, message, extra) {
     var t = byId(id);
     if (!libReady) { toast("Your library is still loading"); return; }
     if (!t || saving[id]) return;
@@ -2172,13 +2202,13 @@
     var tmdb = t.tmdb || t.id;
     var request = status === null
       ? api("DELETE", "?tmdb_id=" + tmdb + "&media_type=" + t.type)
-      : api("POST", "", { tmdb_id: tmdb, media_type: t.type, status: status, rating: rating });
+      : api("POST", "", Object.assign({ tmdb_id: tmdb, media_type: t.type, status: status, rating: rating }, extra));
     request.then(function (d) {
       if (status === null) delete MINE[t.id];
-      else MINE[t.id] = { status: d.status, rating: d.my_rating };
+      else MINE[t.id] = entry(d);
       saving[id] = false;
       redraw();
-      toast(message);
+      if (message) toast(message);
     }).catch(function () { saving[id] = false; toast("Not saved. Please try again."); });
   }
   function setStatus(id, status) {
@@ -2196,9 +2226,113 @@
   function toggleWatched(id) {
     var m = MINE[id];
     if (!m || m.status !== "watched") change(id, "watched", undefined, "Marked as watched");
-    else if (window.confirm("Remove this title and its rating from your library?")) change(id, null, undefined, "Removed from your library");
   }
-  function setRating(id, n) { change(id, "watched", n, "Rated " + n + "/10"); }
+
+  /* ---- title page: the same steps as the mini app ---- */
+  var INFO = {};   /* details from the server, by id */
+  var menuFor = null;
+  var MOODS = [["😍", "In love"], ["😂", "Funny"], ["😢", "Sad"], ["😱", "Scared"], ["🤯", "Mind-blown"], ["😴", "Bored"], ["😡", "Angry"], ["🤔", "Thoughtful"]];
+  var STAR_WORDS = ["Bad", "OK", "Good", "Great", "Wow"];
+  function today() { var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+  function niceDate(v) { return new Date(v + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
+  function loadInfo(t) {
+    if (INFO[t.id]) return;
+    INFO[t.id] = { loading: true };
+    fetch("/api/browse?type=" + t.type + "&id=" + (t.tmdb || t.id), { headers: { authorization: "Bearer " + window.FX.token } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        INFO[t.id] = d;
+        t.syn = d.overview || "No description yet.";
+        t.tag = d.tagline; t.director = d.director; t.mins = d.runtime; t.seasons = d.seasons;
+        if (d.genres.length) t.genres = d.genres;
+        t.cast = d.cast.map(function (c) { return [c.name, c.character, c.photo ? c.photo.split("/").pop() : ""]; });
+        if (state.detail === t.id && $('#view-detail').classList.contains("on")) { renderDetail(t.id); bindPosters($('#view-detail')); }
+      })
+      .catch(function () { delete INFO[t.id]; });
+  }
+  function tuneDetail(t) {
+    var view = $('#view-detail'), m = MINE[t.id], seen = !!m && m.status === "watched", id = t.id;
+    loadInfo(t);
+
+    /* buttons: watchlist, seen / watched (+ watching for series) */
+    var actions = $('.dt-actions', view);
+    var html = '<button class="btn ' + (m && m.status === "want" ? "btn-primary" : "btn-outline") + '" type="button" data-wl="' + id + '"><svg class="i" viewBox="0 0 24 24">' + I.plus + '</svg>' + (m && m.status === "want" ? "In watchlist" : "Watchlist") + '</button>';
+    if (t.type === "tv" && !seen) {
+      html += '<button class="btn ' + (m && m.status === "watching" ? "btn-primary" : "btn-outline") + '" type="button" data-watching="' + id + '">' + (m && m.status === "watching" ? "Watching" : "Start watching") + '</button>';
+    }
+    if (!seen) {
+      html += '<button class="btn btn-primary" type="button" data-watched="' + id + '"><svg class="i" viewBox="0 0 24 24">' + I.check + '</svg>Seen</button>';
+    } else {
+      html += '<button class="btn fx-done" type="button" data-wmenu="' + id + '"><svg class="i" viewBox="0 0 24 24">' + I.check + '</svg>Watched' +
+        (m.count > 1 ? " · " + m.count + "×" : "") + (m.date ? " · " + niceDate(m.date) : "") + ' ▾</button>';
+    }
+    actions.innerHTML = html;
+
+    if (seen && menuFor === id) {
+      actions.insertAdjacentHTML("afterend", '<div class="fx-menu">' +
+        (t.type === "movie" ? '<button type="button" data-rewatch="' + id + '">Log a rewatch</button>' +
+          '<label>Watch date <input type="date" id="fxDate" max="' + today() + '" value="' + (m.date || today()) + '"></label>' +
+          '<button type="button" data-savedate="' + id + '">Save date</button>' : '') +
+        '<button type="button" class="red" data-unwatch="' + id + '">Mark not watched</button></div>');
+    }
+
+    /* the old side panel is replaced by the sections below */
+    var aside = $('.track', view); if (aside) aside.remove();
+    var grid = $('.dt-grid', view); grid.style.gridTemplateColumns = "minmax(0,1fr)";
+    if (!seen) return;
+
+    var info = INFO[id] || {};
+    var cur = m.rating ? Math.ceil(m.rating / 2) : 0;   /* five stars, stored as 2 4 6 8 10 */
+    var secs = '<div class="block"><h2>Rate this ' + (t.type === "tv" ? "series" : "movie") + '</h2><div class="fx-stars">' +
+      STAR_WORDS.map(function (word, i) {
+        var n = i + 1;
+        return '<button type="button" data-five="' + n + '" data-id="' + id + '" class="' + (cur >= n ? "lit" : "") + (cur === n ? " on" : "") + '">' + STAR + '<span>' + word + '</span></button>';
+      }).join("") + '</div></div>' +
+      '<div class="block"><h2>How did you feel?</h2><div class="fx-moods">' +
+      MOODS.map(function (x) {
+        return '<button type="button" data-mood="' + x[0] + '" data-id="' + id + '" class="' + (m.mood.indexOf(x[0]) > -1 ? "on" : "") + '"><i>' + x[0] + '</i><span>' + x[1] + '</span></button>';
+      }).join("") + '</div></div>';
+    var cast = (info.cast || []).filter(function (c) { return c.id; });
+    if (cast.length) {
+      secs += '<div class="block"><h2>Who was your favorite character?</h2><div class="row fx-chars">' + cast.map(function (c) {
+        var on = m.actor && m.actor.id === c.id;
+        return '<button type="button" data-actor="' + c.id + '" data-id="' + id + '" class="' + (on ? "on" : "") + '">' +
+          (c.photo ? '<img src="' + esc(c.photo) + '" alt="" loading="lazy">' : '') +
+          '<span><b>' + esc(c.character || c.name) + '</b><small>' + esc(c.name) + '</small></span></button>';
+      }).join("") + '</div></div>';
+    }
+    grid.firstElementChild.insertAdjacentHTML("afterbegin", secs);
+  }
+  document.addEventListener("click", function (e) {
+    var el, id, m;
+    if ((el = e.target.closest("[data-wmenu]"))) { id = +el.getAttribute("data-wmenu"); menuFor = menuFor === id ? null : id; redraw(); }
+    else if ((el = e.target.closest("[data-watching]"))) { setStatus(+el.getAttribute("data-watching"), "watching"); }
+    else if ((el = e.target.closest("[data-rewatch]"))) { menuFor = null; change(+el.getAttribute("data-rewatch"), "watched", undefined, "Rewatch logged", { rewatch: true, watched_on: today() }); }
+    else if ((el = e.target.closest("[data-savedate]"))) {
+      var v = $('#fxDate').value;
+      if (v) { menuFor = null; change(+el.getAttribute("data-savedate"), "watched", undefined, "Watch date saved", { watched_on: v }); }
+    }
+    else if ((el = e.target.closest("[data-unwatch]"))) {
+      if (window.confirm("Remove this title and its rating from your library?")) { menuFor = null; change(+el.getAttribute("data-unwatch"), null, undefined, "Removed from your library"); }
+    }
+    else if ((el = e.target.closest("[data-five]"))) {
+      id = +el.getAttribute("data-id"); m = MINE[id];
+      var n = +el.getAttribute("data-five"), now = m && m.rating ? Math.ceil(m.rating / 2) : 0;
+      change(id, "watched", now === n ? null : n * 2, "");   /* the same star again clears it */
+    }
+    else if ((el = e.target.closest("[data-mood]"))) {
+      id = +el.getAttribute("data-id"); m = MINE[id]; if (!m) return;
+      var x = el.getAttribute("data-mood");
+      var next = m.mood.indexOf(x) > -1 ? m.mood.filter(function (y) { return y !== x; }) : m.mood.concat([x]).slice(-3);
+      change(id, "watched", undefined, "", { mood: next });
+    }
+    else if ((el = e.target.closest("[data-actor]"))) {
+      id = +el.getAttribute("data-id"); m = MINE[id]; if (!m) return;
+      var aid = +el.getAttribute("data-actor");
+      var c = ((INFO[id] || {}).cast || []).filter(function (y) { return y.id === aid; })[0];
+      if (c) change(id, "watched", undefined, "", { actor: m.actor && m.actor.id === aid ? null : { id: c.id, name: (c.character || c.name).slice(0, 100), photo: c.photo } });
+    }
+  });
 
   /* ---- events ---- */
   document.addEventListener("click", function (e) {
@@ -2263,7 +2397,7 @@
     if (have && have.type !== r.type) { key = r.id + 1000000000; have = byId(key); }   /* a movie and a series can share a number */
     if (have) return have;
     var t = { id: key, tmdb: r.id, live: true, type: r.type, title: r.title, year: r.year, rating: r.rating, poster: r.poster,
-      backdrop: r.backdrop || r.poster, genres: r.genres, syn: r.overview || "No description yet.", tag: "", cert: "", director: [], cast: [], mins: 0, seasons: 0 };
+      backdrop: r.backdrop || r.poster, genres: r.genres, syn: r.overview || "", tag: "", cert: "", director: [], cast: [], mins: 0, seasons: 0 };
     T.push(t);
     return t;
   }

@@ -876,9 +876,9 @@
         <section class="sec">
           <div class="sec-h">
             <h2>Trending this week</h2>
-            <button class="more" type="button" data-go="discover">See all <svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+            <span style="display:flex;align-items:center;gap:14px"><button class="more" type="button" data-scroll="gridTrending,-600" aria-label="Scroll left"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><button class="more" type="button" data-scroll="gridTrending,600" aria-label="Scroll right"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><button class="more" type="button" data-go="discover">See all <svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></span>
           </div>
-          <div class="grid" id="gridTrending"></div>
+          <div class="row" id="gridTrending"></div>
         </section>
 
         <section class="sec">
@@ -1586,14 +1586,14 @@
         '<span class="hero-shade"></span>' +
         '<span class="hero-tags">' +
           '<span class="gchip solid">' + typeLabel(t) + '</span>' +
-          '<span class="gchip">' + t.genres[0] + '</span>' +
+          (t.genres[0] ? '<span class="gchip">' + t.genres[0] + '</span>' : '') +
           '<span class="gchip">' + t.year + '</span>' +
-          '<span class="gchip">' + t.cert + '</span>' +
+          (t.cert ? '<span class="gchip">' + t.cert + '</span>' : '') +
         '</span>' +
         '<span class="hero-body">' +
-          '<span class="hero-kicker">' + (i === 0 ? "Now in your watchlist" : (i === 1 ? "New this season" : "Back next week")) + '</span>' +
+          '<span class="hero-kicker">' + (t.live ? "Trending this week" : (i === 0 ? "Now in your watchlist" : (i === 1 ? "New this season" : "Back next week"))) + '</span>' +
           '<span class="hero-title">' + esc(t.title) + '</span>' +
-          '<span class="hero-meta"><span class="rt">' + STAR + t.rating.toFixed(1) + '</span><i class="sep"></i>' + shortRuntime(t) + '<i class="sep"></i>' + t.genres.join(", ") + '</span>' +
+          '<span class="hero-meta"><span class="rt">' + STAR + t.rating.toFixed(1) + '</span><i class="sep"></i>' + (t.live ? typeLabel(t) : shortRuntime(t)) + (t.genres.length ? '<i class="sep"></i>' + t.genres.join(", ") : '') + '</span>' +
           '<span class="hero-actions">' +
             '<span class="btn btn-primary" data-wl="' + id + '"><svg class="i" viewBox="0 0 24 24">' + I.plus + '</svg>' + (WATCHLIST.indexOf(id) > -1 ? "In watchlist" : "Add to watchlist") + '</span>' +
             '<span class="btn btn-glass" data-open="' + id + '">Details</span>' +
@@ -2229,7 +2229,14 @@
   }
   function loadTrending() {
     browse("").then(function (list) {
-      if (list.length) $('#gridTrending').innerHTML = list.slice(0, 16).map(function (t) { return card(t); }).join("");
+      if (!list.length) return;
+      $('#gridTrending').innerHTML = list.slice(0, 16).map(function (t) { return card(t); }).join("");
+      var top = list.filter(function (t) { return t.backdrop !== t.poster; }).slice(0, 3);
+      if (top.length === 3) {   /* the big banner shows this week's top three */
+        HERO = top.map(function (t) { return t.id; });
+        heroIdx = 0;
+        renderHero(); startHero(); bindPosters($('#hero'));
+      }
     }).catch(function () {});   /* the sample cards stay */
   }
   var searchTimer = null, searchFor = "";

@@ -746,7 +746,7 @@
   var KEY="flicksy_token", UKEY="flicksy_user", t=null, u=null;
   try{ t=localStorage.getItem(KEY); u=JSON.parse(localStorage.getItem(UKEY)||"null"); }catch(e){}
   if(!t){ location.replace("login.html"); return; }
-  document.documentElement.classList.add("fx-wait");
+  if(!u) document.documentElement.classList.add("fx-wait");
   var FX = window.FX = { token:t, user:u||{} };
   FX.initials=function(){
     var n=(FX.user.display_name||FX.user.email||"F").replace(/@.*$/,"").trim(), p=n.split(/[\s._-]+/).filter(Boolean);

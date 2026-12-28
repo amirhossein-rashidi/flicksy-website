@@ -127,6 +127,10 @@ function ipBlocked(ip) {
   return arr.length > 20;
 }
 
+function changed(result) {
+  return !!(result && result.meta && result.meta.changes);
+}
+
 // ---------- email ----------
 
 function emailHtml(code) {
@@ -300,23 +304,43 @@ async function handleEmailCode(request, env) {
     }
   }
 
+  const code = makeCode();
+  const codeHash = await sha256(code + ":" + email);
+  const expires = sqlNow(now + CODE_MINUTES * 60000);
+  // Reserve this email in ONE step, so many requests sent at the same moment send only one email.
+  const reserved = prev
+    ? await env.DB.prepare(
+        "UPDATE web_login_codes SET code_hash = ?2, expires_at = ?3, attempts = 0, last_sent_at = ?4, sends_day = ?5, sends_today = ?6 WHERE email = ?1 AND last_sent_at = ?7"
+      ).bind(email, codeHash, expires, sqlNow(now), today, sendsToday, prev.last_sent_at).run()
+    : await env.DB.prepare(
+        "INSERT OR IGNORE INTO web_login_codes (email, code_hash, expires_at, attempts, last_sent_at, sends_day, sends_today) VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6)"
+      ).bind(email, codeHash, expires, sqlNow(now), today, sendsToday).run();
+  if (!changed(reserved)) return reply(request, env, { error: "wait", retry_after: RESEND_SECONDS }, 429);
+
+  // nothing was sent: give the reserved slot back
+  const release = async () => {
+    if (!prev) {
+      await env.DB.prepare("DELETE FROM web_login_codes WHERE email = ?1").bind(email).run();
+      return;
+    }
+    await env.DB.prepare("UPDATE web_login_codes SET code_hash = '', last_sent_at = ?2, sends_day = ?3, sends_today = ?4 WHERE email = ?1")
+      .bind(email, prev.last_sent_at, prev.sends_day, prev.sends_today)
+      .run();
+  };
+
   // one shared counter for the whole app (same table the Mini App uses)
   const limit = parseInt(env.EMAIL_DAILY_LIMIT, 10) || DEFAULT_DAILY_LIMIT;
   await env.DB.prepare("INSERT OR IGNORE INTO email_quota (day, sent) VALUES (?1, 0)").bind(today).run();
   const q = await env.DB.prepare("UPDATE email_quota SET sent = sent + 1 WHERE day = ?1 AND sent < ?2").bind(today, limit).run();
-  if (!q || !q.meta || !q.meta.changes) return reply(request, env, { error: "email_busy" }, 503);
-
-  const code = makeCode();
-  await env.DB.prepare(
-    "INSERT OR REPLACE INTO web_login_codes (email, code_hash, expires_at, attempts, last_sent_at, sends_day, sends_today) VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6)"
-  )
-    .bind(email, await sha256(code + ":" + email), sqlNow(now + CODE_MINUTES * 60000), sqlNow(now), today, sendsToday)
-    .run();
+  if (!changed(q)) {
+    await release();
+    return reply(request, env, { error: "email_busy" }, 503);
+  }
 
   const sent = await sendMail(env, email, code);
   if (!sent.ok) {
     await env.DB.prepare("UPDATE email_quota SET sent = sent - 1 WHERE day = ?1 AND sent > 0").bind(today).run();
-    await env.DB.prepare("DELETE FROM web_login_codes WHERE email = ?1").bind(email).run();
+    await release();
     // not 502/504: Cloudflare replaces those answers with its own error page and hides our message
     return reply(request, env, { error: "email_failed", reason: sent.reason }, 424);
   }
@@ -330,23 +354,21 @@ async function handleEmailVerify(request, env) {
   const code = typeof b.code === "string" ? b.code.trim() : "";
   if (!validEmail(email) || !/^[0-9]{6}$/.test(code)) return reply(request, env, { error: "bad_input" }, 400);
 
-  const row = await env.DB.prepare("SELECT code_hash, expires_at, attempts FROM web_login_codes WHERE email = ?1").bind(email).first();
-  if (!row) return reply(request, env, { error: "no_code" }, 400);
-  if (parseSql(row.expires_at) <= Date.now()) {
-    await env.DB.prepare("DELETE FROM web_login_codes WHERE email = ?1").bind(email).run();
-    return reply(request, env, { error: "expired" }, 400);
-  }
-  if (row.attempts >= MAX_WRONG_TRIES) {
-    await env.DB.prepare("DELETE FROM web_login_codes WHERE email = ?1").bind(email).run();
-    return reply(request, env, { error: "too_many" }, 429);
-  }
+  const row = await env.DB.prepare("SELECT code_hash, expires_at FROM web_login_codes WHERE email = ?1").bind(email).first();
+  if (!row || !row.code_hash) return reply(request, env, { error: "no_code" }, 400);
+  if (parseSql(row.expires_at) <= Date.now()) return reply(request, env, { error: "expired" }, 400);
+
+  // The try is counted in one step, so guesses sent at the same moment cannot pass the limit.
+  const tried = await env.DB.prepare(
+    "UPDATE web_login_codes SET attempts = attempts + 1 WHERE email = ?1 AND code_hash = ?2 AND attempts < ?3 RETURNING attempts"
+  ).bind(email, row.code_hash, MAX_WRONG_TRIES).first();
+  if (!tried) return reply(request, env, { error: "too_many" }, 429);
   if (!sameText(row.code_hash, await sha256(code + ":" + email))) {
-    await env.DB.prepare("UPDATE web_login_codes SET attempts = attempts + 1 WHERE email = ?1").bind(email).run();
-    return reply(request, env, { error: "wrong_code", tries_left: Math.max(0, MAX_WRONG_TRIES - row.attempts - 1) }, 400);
+    return reply(request, env, { error: "wrong_code", tries_left: Math.max(0, MAX_WRONG_TRIES - tried.attempts) }, 400);
   }
   // right code: it can be used only once
-  const used = await env.DB.prepare("DELETE FROM web_login_codes WHERE email = ?1 AND code_hash = ?2").bind(email, row.code_hash).run();
-  if (!used || !used.meta || !used.meta.changes) return reply(request, env, { error: "no_code" }, 400);
+  const used = await env.DB.prepare("UPDATE web_login_codes SET code_hash = '' WHERE email = ?1 AND code_hash = ?2").bind(email, row.code_hash).run();
+  if (!changed(used)) return reply(request, env, { error: "no_code" }, 400);
 
   let user = await findByEmail(env, email);
   let isNew = false;

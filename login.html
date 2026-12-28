@@ -189,6 +189,11 @@
   /* already signed in on this browser? open the app right away (the app checks the key itself) */
   try { if (localStorage.getItem("flicksy_token")) window.location.replace("app.html"); } catch (e) {}
 </script>
+<link rel="preconnect" href="https://image.tmdb.org">
+<script>
+  window.posterRequest = fetch("/api/posters").then(function(r){ return r.json(); });
+  window.posterRequest.catch(function(){});
+</script>
 </head>
 <body>
 <div class="split">
@@ -318,7 +323,7 @@
      is still loading, the colour cards simply stay visible.
   ------------------------------------------------------------ */
   function paintPosters(list){
-    var size = narrow ? "w185" : "w342";
+    var size = "w185";   /* small files: the wall is dimmed, so this is sharp enough */
     for (var s = 0; s < STRIPS; s++){
       var strip = wall.children[s];
       if (!strip) continue;
@@ -331,8 +336,15 @@
     }
   }
   if (!POSTERS.length){
-    fetch("/api/posters").then(function(r){ return r.json(); }).then(function(d){
-      if (d && d.posters && d.posters.length >= 12) paintPosters(d.posters);
+    /* show the list saved on the last visit at once; a fresh one is saved for next time */
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem("flicksy_posters")); } catch (e) {}
+    var painted = !!(saved && saved.length >= 12);
+    if (painted) paintPosters(saved);
+    window.posterRequest.then(function(d){
+      if (!d || !d.posters || d.posters.length < 12) return;
+      try { localStorage.setItem("flicksy_posters", JSON.stringify(d.posters)); } catch (e) {}
+      if (!painted) paintPosters(d.posters);
     }).catch(function(){});
   }
 

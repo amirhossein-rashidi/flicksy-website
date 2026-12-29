@@ -72,7 +72,7 @@ async function recordWatch(env, user, titleId, wasWatched, watchedOn, rewatch) {
   }
 }
 
-async function currentUser(request, env) {
+export async function currentUser(request, env) {
   const h = request.headers.get("Authorization") || "";
   if (!h.startsWith("Bearer fw_") || h.length > 110) return null;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(h.slice(7).trim()));
@@ -100,7 +100,7 @@ async function tmdbGet(env, path) {
 }
 
 // Same columns the Mini App fills, so both show the title correctly (Persian name included).
-async function ensureTitle(env, tmdbId, mediaType) {
+export async function ensureTitle(env, tmdbId, mediaType) {
   const find = () => env.DB.prepare("SELECT id FROM titles WHERE tmdb_id = ?1 AND media_type = ?2").bind(tmdbId, mediaType).first();
   const found = await find();
   if (found) return found.id;

@@ -743,10 +743,12 @@
   .fx-menu button,.fx-menu input{font:inherit;color:var(--text);background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 14px;color-scheme:dark}
   .fx-menu button{cursor:pointer}
   .fx-menu .red{color:#ff6b6b}
-  .fx-stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:520px;direction:ltr}
-  .fx-moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:520px}
+  .fx-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:0 32px}
+  .fx-pair .block{display:flex;flex-direction:column;min-width:0}
+  .fx-stars{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;direction:ltr}
+  .fx-moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   .fx-stars button,.fx-moods button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:16px;background:var(--glass);border:1px solid transparent;color:var(--dim);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
-  .fx-stars button{height:78px}
+  .fx-stars button{min-height:78px}
   .fx-moods button{height:92px}
   .fx-stars svg{width:22px;height:22px;fill:currentColor}
   .fx-stars .lit svg{color:#fbbf24}
@@ -814,7 +816,7 @@
 </script>
 </head>
 <body>
-<div class="fx-note" id="fxNote">Preview: your account is real; your library, trending and search are live; lists and stats are still sample content.</div>
+
 <div class="shell">
 
   <!-- ================= sidebar ================= -->
@@ -2394,7 +2396,7 @@
 
     var info = INFO[id] || {};
     var cur = m.rating ? Math.ceil(m.rating / 2) : 0;   /* five stars, stored as 2 4 6 8 10 */
-    var secs = '<div class="block"><h2>Rate this ' + (t.type === "tv" ? "series" : "movie") + '</h2><div class="fx-stars">' +
+    var secs = '<div class="fx-pair"><div class="block"><h2>Rate this ' + (t.type === "tv" ? "series" : "movie") + '</h2><div class="fx-stars">' +
       STAR_WORDS.map(function (word, i) {
         var n = i + 1;
         return '<button type="button" data-five="' + n + '" data-id="' + id + '" class="' + (cur >= n ? "lit" : "") + (cur === n ? " on" : "") + '">' + STAR + '<span>' + word + '</span></button>';
@@ -2402,7 +2404,7 @@
       '<div class="block"><h2>How did you feel?</h2><div class="fx-moods">' +
       MOODS.map(function (x) {
         return '<button type="button" data-mood="' + x[0] + '" data-id="' + id + '" class="' + (m.mood.indexOf(x[0]) > -1 ? "on" : "") + '"><i>' + x[0] + '</i><span>' + x[1] + '</span></button>';
-      }).join("") + '</div></div>';
+      }).join("") + '</div></div></div>';
     var cast = (info.cast || []).filter(function (c) { return c.id; });
     if (cast.length) {
       secs += '<div class="block"><h2>Who was your favorite character?</h2><div class="row fx-chars">' + cast.map(function (c) {
